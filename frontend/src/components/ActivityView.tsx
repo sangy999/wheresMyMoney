@@ -1,11 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { t } from '../utils/translations';
 import TransactionList from './TransactionList';
 
-export default function ActivityView() {
+interface ActivityViewProps {
+  query: string;
+  onQueryChange: (query: string) => void;
+}
+
+export default function ActivityView({ query, onQueryChange }: ActivityViewProps) {
   const { visibleTransactions, currentLanguage } = useApp();
-  const [query, setQuery] = useState('');
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -24,7 +28,7 @@ export default function ActivityView() {
           className="search-input"
           type="search"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => onQueryChange(e.target.value)}
           placeholder={t('searchTransactions', currentLanguage)}
         />
       </div>

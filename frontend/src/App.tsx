@@ -20,6 +20,7 @@ type ViewId = 'overview' | 'activity' | 'monthly' | 'habits' | 'charts';
 function AppContent() {
   const { data, error, currentLanguage } = useApp();
   const [view, setView] = useState<ViewId>('overview');
+  const [activityQuery, setActivityQuery] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -160,10 +161,17 @@ function AppContent() {
           {data && view === 'overview' && (
             <OverviewDashboard onShowActivity={() => setView('activity')} />
           )}
-          {data && view === 'activity' && <ActivityView />}
+          {data && view === 'activity' && (
+            <ActivityView query={activityQuery} onQueryChange={setActivityQuery} />
+          )}
           {data && view === 'monthly' && <MonthlyStatsPanel />}
           {data && view === 'habits' && <HabitsPanel />}
-          {data && view === 'charts' && <ChartsPanel mode="full" />}
+          {data && view === 'charts' && (
+            <ChartsPanel
+              onShowActivity={() => setView('activity')}
+              onActivityQuery={setActivityQuery}
+            />
+          )}
         </main>
       </div>
 

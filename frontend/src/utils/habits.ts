@@ -59,7 +59,7 @@ function isWeekend(date: Date): boolean {
   return day === 0 || day === 6;
 }
 
-function merchantKey(transaction: Transaction): string {
+export function merchantKey(transaction: Transaction): string {
   const beneficiary = transaction.beneficiary.trim();
   if (beneficiary) return beneficiary;
   const details = transaction.details.trim();
