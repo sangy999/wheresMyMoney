@@ -955,7 +955,7 @@
 
   .view-tabs {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     width: 100%;
     gap: 4px;
     overflow: visible;
@@ -963,8 +963,8 @@
 
   .tab-btn {
     flex: 0 0 auto;
-    padding: 0 4px;
-    font-size: 13px;
+    padding: 0 2px;
+    font-size: 12px;
   }
 
   .main-panel {
@@ -1273,12 +1273,123 @@
   padding-right: 12px;
 }
 
+.habits-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.habits-kpis .habits-metrics,
+.habits-metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.habits-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.habits-panel .section-title,
+.habits-panel h3.section-title {
+  margin-bottom: 14px;
+}
+
+.habit-split,
+.habit-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.habit-stats {
+  grid-template-columns: 1fr;
+}
+
+.habit-split span,
+.habit-stats span {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+
+.habit-split strong,
+.habit-stats strong {
+  display: block;
+  font-size: 1.15rem;
+}
+
+.habit-split em {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-style: normal;
+  font-size: 13px;
+}
+
+.habit-day {
+  cursor: default;
+}
+
+.habit-day.busiest .spend-bar-fill {
+  background: var(--error);
+}
+
+.habit-merchants {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.habit-merchant {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.habit-merchant:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.habit-merchant-name {
+  font-weight: 650;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.habit-merchant-meta {
+  grid-column: 1;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.habit-merchant-total {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  font-weight: 650;
+}
+
 @media (max-width: 1099px) {
-  .overview-grid {
+  .overview-grid,
+  .habits-grid {
     grid-template-columns: 1fr;
   }
 
   .filter-chips {
     padding: 10px 12px;
+  }
+}
+
+@media (max-width: 639px) {
+  .habits-kpis .habits-metrics,
+  .habits-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

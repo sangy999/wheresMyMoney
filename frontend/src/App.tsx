@@ -3,6 +3,7 @@ import { AppProvider } from './context/AppContext';
 import FileUpload from './components/FileUpload';
 import FilterSidebar from './components/Filters/FilterSidebar';
 import MonthlyStatsPanel from './components/MonthlyStats/MonthlyStatsPanel';
+import HabitsPanel from './components/Habits/HabitsPanel';
 import ChartsPanel from './components/Charts/ChartsPanel';
 import LanguageSwitcher from './components/LanguageSwitcher';
 import ThemeSwitcher from './components/ThemeSwitcher';
@@ -14,7 +15,7 @@ import { useApp } from './context/AppContext';
 import { t } from './utils/translations';
 import './App.css';
 
-type ViewId = 'overview' | 'activity' | 'monthly' | 'charts';
+type ViewId = 'overview' | 'activity' | 'monthly' | 'habits' | 'charts';
 
 function AppContent() {
   const { data, error, currentLanguage } = useApp();
@@ -117,6 +118,13 @@ function AppContent() {
                 </button>
                 <button
                   type="button"
+                  className={`tab-btn ${view === 'habits' ? 'active' : ''}`}
+                  onClick={() => setView('habits')}
+                >
+                  {t('habits', currentLanguage)}
+                </button>
+                <button
+                  type="button"
                   className={`tab-btn ${view === 'charts' ? 'active' : ''}`}
                   onClick={() => setView('charts')}
                 >
@@ -154,6 +162,7 @@ function AppContent() {
           )}
           {data && view === 'activity' && <ActivityView />}
           {data && view === 'monthly' && <MonthlyStatsPanel />}
+          {data && view === 'habits' && <HabitsPanel />}
           {data && view === 'charts' && <ChartsPanel mode="full" />}
         </main>
       </div>
