@@ -79,8 +79,9 @@ The application automatically categorizes transactions into:
 - **Salary**: Regular employment income
 - **Benefits**: Sodra, pensions, stipends, and other state benefits
 - **Refunds**: Refunds and cashback
-- **Investments**: Fund sales, dividends, and investment withdrawals
-- **Savings**: Withdrawals from savings pots such as E. taupyklė
+- **Investments**: Fund sales and investment withdrawals. Dividend credits stay in this category and still count as income.
+- **Savings**: Withdrawals from savings pots such as E. taupyklė. These credits are not counted as income.
+- **Deposits**: Term-deposit decreases and maturities. These credits are not counted as income. Deposit interest stays in Other Income.
 - **Other Income**: Other sources of income
 
 ### Expense Categories:
@@ -105,8 +106,9 @@ The application automatically categorizes transactions into:
 - **Travel**: Hotels, flights, trips
 - **Entertainment**: Movies, games, events
 - **Charity**: Donations and charity payments
-- **Investments**: Mini investicijos, Robur funds, and other investment buys
-- **Savings**: E. taupyklė and other savings round-ups
+- **Investments**: Mini investicijos, Robur funds, and other investment buys. These debits are set aside, not counted as spending.
+- **Savings**: E. taupyklė and other savings round-ups. These debits are set aside, not counted as spending.
+- **Deposits**: Term deposits, including `Indėlio sumos padidinimas`. These debits are set aside, not counted as spending.
 - **Cash**: ATM withdrawals
 - **Fees**: Bank fees, taxes, Sodra payments, fines
 - **Transfers**: Money transfers between accounts
@@ -151,8 +153,9 @@ The app provides multiple chart types:
 
 View detailed statistics for each month:
 - Total income and expenses
-- Net balance
-- Savings rate
+- Amount set aside in savings, investments, and deposits
+- Net balance after spending
+- Savings rate after spending, including money moved to savings or investments
 - Category breakdowns
 - Month-over-month comparisons
 

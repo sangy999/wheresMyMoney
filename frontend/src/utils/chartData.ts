@@ -1,5 +1,6 @@
 import { Language, Transaction } from '../types';
 import { generateTransactionId, formatMonth } from './csvParser';
+import { isRealIncomeTransaction, isSpendingTransaction } from './cashflow';
 import { merchantKey } from './habits';
 import { translations } from './translations';
 
@@ -93,10 +94,9 @@ export function monthlyFlows(
 
   for (const transaction of transactions) {
     const month = formatMonth(transaction.date);
-    if (transaction.type === 'K') {
-      if (transaction.category === 'Opening Balance') continue;
+    if (isRealIncomeTransaction(transaction)) {
       income[month] = (income[month] || 0) + transaction.amount;
-    } else {
+    } else if (isSpendingTransaction(transaction)) {
       expenses[month] = (expenses[month] || 0) + transaction.amount;
     }
   }
@@ -115,7 +115,7 @@ export function monthlyFlows(
 }
 
 export function categoryMonthSeries(transactions: Transaction[]): CategoryMonthSeries {
-  const expenses = transactions.filter(transaction => transaction.type === 'D');
+  const expenses = transactions.filter(isSpendingTransaction);
   const months = listMonths(expenses);
   const totals: Record<string, number> = {};
   const byMonth: Record<string, Record<string, number>> = {};
@@ -161,7 +161,7 @@ export function topMerchants(transactions: Transaction[], limit = 10): MerchantT
   const totals = new Map<string, { total: number; visits: number }>();
 
   for (const transaction of transactions) {
-    if (transaction.type !== 'D') continue;
+    if (!isSpendingTransaction(transaction)) continue;
     if (transaction.category === 'Transfers') continue;
     const merchant = merchantKey(transaction);
     const current = totals.get(merchant) ?? { total: 0, visits: 0 };
@@ -206,6 +206,7 @@ export function categoryColorMap(categories: string[], paletteSize: number): Rec
     'Charity',
     'Investments',
     'Savings',
+    'Deposits',
     'Cash',
     'Fees',
     'Transfers',

@@ -1,5 +1,10 @@
 import { Transaction, ManualEntry, AnalyzedData, MonthlyStats } from '../types';
 import { parseDate, formatMonth, generateTransactionId } from './csvParser';
+import {
+  isAllocationOutflow,
+  isRealIncomeTransaction,
+  isSpendingTransaction,
+} from './cashflow';
 
 export function getManualEntriesAsTransactions(manualEntries: ManualEntry[]): Transaction[] {
   return manualEntries.map(entry => ({
@@ -13,6 +18,29 @@ export function getManualEntriesAsTransactions(manualEntries: ManualEntry[]): Tr
     isManual: true,
     manualEntryId: entry.id
   }));
+}
+
+function emptyMonthlyStats(): MonthlyStats {
+  return {
+    income: 0,
+    expenses: 0,
+    allocated: 0,
+    netBalance: 0,
+    transactionCount: 0,
+    expenseCount: 0,
+    incomeCount: 0,
+    expenseCategories: {},
+    incomeCategories: {},
+    expenseTransactions: {},
+    incomeTransactions: {}
+  };
+}
+
+function ensureMonth(monthlyStats: Record<string, MonthlyStats>, month: string): MonthlyStats {
+  if (!monthlyStats[month]) {
+    monthlyStats[month] = emptyMonthlyStats();
+  }
+  return monthlyStats[month];
 }
 
 export function analyzeData(
@@ -32,22 +60,25 @@ export function analyzeData(
     return !ignoredTransactionIds.has(id);
   });
   
-  // Separate income and expenses (for calculations - totals, category sums)
-  const expenses = nonIgnoredTransactions.filter(t => t.type === 'D');
-  const income = nonIgnoredTransactions.filter(t => t.type === 'K');
+  // Spending and real income exclude savings/investment moves and opening balance.
+  const expenses = nonIgnoredTransactions.filter(isSpendingTransaction);
+  const income = nonIgnoredTransactions.filter(isRealIncomeTransaction);
+  const allocations = nonIgnoredTransactions.filter(isAllocationOutflow);
   
   // Keep all transactions (including ignored) for display purposes
-  const allExpenses = allTransactions.filter(t => t.type === 'D');
-  const allIncome = allTransactions.filter(t => t.type === 'K');
+  const allDebits = allTransactions.filter(t => t.type === 'D');
+  const allCredits = allTransactions.filter(t => t.type === 'K');
   
   // Calculate totals
   const totalExpenses = expenses.reduce((sum, t) => sum + t.amount, 0);
   const totalIncome = income.reduce((sum, t) => sum + t.amount, 0);
+  const totalAllocated = allocations.reduce((sum, t) => sum + t.amount, 0);
   const netBalance = totalIncome - totalExpenses;
   
   // Category breakdown (manual entries are always in "Manual Additions", never "Other")
+  // Debit/credit category maps keep Savings, Investments, and Deposits so filters can still target them.
   const expenseByCategory: Record<string, number> = {};
-  expenses.forEach(t => {
+  nonIgnoredTransactions.filter(t => t.type === 'D').forEach(t => {
     // Ensure manual entries are never counted in "Other" - they belong to "Manual Additions"
     if (t.isManual && t.category !== 'Manual Additions') {
       t.category = 'Manual Additions';
@@ -56,7 +87,7 @@ export function analyzeData(
   });
   
   const incomeByCategory: Record<string, number> = {};
-  income.forEach(t => {
+  nonIgnoredTransactions.filter(t => t.type === 'K').forEach(t => {
     // Ensure manual entries are never counted in "Other" - they belong to "Manual Additions"
     if (t.isManual && t.category !== 'Manual Additions') {
       t.category = 'Manual Additions';
@@ -69,60 +100,43 @@ export function analyzeData(
   const monthlyIncome: Record<string, number> = {};
   const monthlyStats: Record<string, MonthlyStats> = {};
   
-  // Process expenses for calculations (only non-ignored)
+  // Process spending for calculations (only non-ignored)
   expenses.forEach(t => {
     const month = formatMonth(t.date);
     monthlyExpenses[month] = (monthlyExpenses[month] || 0) + t.amount;
-    
-    if (!monthlyStats[month]) {
-      monthlyStats[month] = {
-        income: 0,
-        expenses: 0,
-        netBalance: 0,
-        transactionCount: 0,
-        expenseCount: 0,
-        incomeCount: 0,
-        expenseCategories: {},
-        incomeCategories: {},
-        expenseTransactions: {},
-        incomeTransactions: {}
-      };
-    }
-    monthlyStats[month].expenses += t.amount;
-    monthlyStats[month].expenseCount++;
-    monthlyStats[month].transactionCount++;
+    const stats = ensureMonth(monthlyStats, month);
+    stats.expenses += t.amount;
+    stats.expenseCount++;
+    stats.transactionCount++;
     
     // Track expenses by category (for calculations)
-    if (!monthlyStats[month].expenseCategories[t.category]) {
-      monthlyStats[month].expenseCategories[t.category] = 0;
+    if (!stats.expenseCategories[t.category]) {
+      stats.expenseCategories[t.category] = 0;
     }
-    monthlyStats[month].expenseCategories[t.category] += t.amount;
+    stats.expenseCategories[t.category] += t.amount;
+  });
+
+  allocations.forEach(t => {
+    const month = formatMonth(t.date);
+    const stats = ensureMonth(monthlyStats, month);
+    stats.allocated += t.amount;
+    stats.transactionCount++;
+    if (!stats.expenseCategories[t.category]) {
+      stats.expenseCategories[t.category] = 0;
+    }
+    stats.expenseCategories[t.category] += t.amount;
   });
   
-  // Process all expenses (including ignored) for display
-  allExpenses.forEach(t => {
+  // Process all debits (including ignored) for display
+  allDebits.forEach(t => {
     const month = formatMonth(t.date);
-    
-    if (!monthlyStats[month]) {
-      monthlyStats[month] = {
-        income: 0,
-        expenses: 0,
-        netBalance: 0,
-        transactionCount: 0,
-        expenseCount: 0,
-        incomeCount: 0,
-        expenseCategories: {},
-        incomeCategories: {},
-        expenseTransactions: {},
-        incomeTransactions: {}
-      };
-    }
+    const stats = ensureMonth(monthlyStats, month);
     
     // Track expenses by category (for display - includes all transactions)
-    if (!monthlyStats[month].expenseTransactions[t.category]) {
-      monthlyStats[month].expenseTransactions[t.category] = [];
+    if (!stats.expenseTransactions[t.category]) {
+      stats.expenseTransactions[t.category] = [];
     }
-    monthlyStats[month].expenseTransactions[t.category].push({
+    stats.expenseTransactions[t.category].push({
       date: t.dateStr,
       beneficiary: t.beneficiary,
       details: t.details,
@@ -136,56 +150,28 @@ export function analyzeData(
   income.forEach(t => {
     const month = formatMonth(t.date);
     monthlyIncome[month] = (monthlyIncome[month] || 0) + t.amount;
-    
-    if (!monthlyStats[month]) {
-      monthlyStats[month] = {
-        income: 0,
-        expenses: 0,
-        netBalance: 0,
-        transactionCount: 0,
-        expenseCount: 0,
-        incomeCount: 0,
-        expenseCategories: {},
-        incomeCategories: {},
-        expenseTransactions: {},
-        incomeTransactions: {}
-      };
-    }
-    monthlyStats[month].income += t.amount;
-    monthlyStats[month].incomeCount++;
-    monthlyStats[month].transactionCount++;
+    const stats = ensureMonth(monthlyStats, month);
+    stats.income += t.amount;
+    stats.incomeCount++;
+    stats.transactionCount++;
     
     // Track income by category (for calculations)
-    if (!monthlyStats[month].incomeCategories[t.category]) {
-      monthlyStats[month].incomeCategories[t.category] = 0;
+    if (!stats.incomeCategories[t.category]) {
+      stats.incomeCategories[t.category] = 0;
     }
-    monthlyStats[month].incomeCategories[t.category] += t.amount;
+    stats.incomeCategories[t.category] += t.amount;
   });
   
-  // Process all income (including ignored) for display
-  allIncome.forEach(t => {
+  // Process all credits (including ignored) for display
+  allCredits.forEach(t => {
     const month = formatMonth(t.date);
-    
-    if (!monthlyStats[month]) {
-      monthlyStats[month] = {
-        income: 0,
-        expenses: 0,
-        netBalance: 0,
-        transactionCount: 0,
-        expenseCount: 0,
-        incomeCount: 0,
-        expenseCategories: {},
-        incomeCategories: {},
-        expenseTransactions: {},
-        incomeTransactions: {}
-      };
-    }
+    const stats = ensureMonth(monthlyStats, month);
     
     // Track income by category (for display - includes all transactions)
-    if (!monthlyStats[month].incomeTransactions[t.category]) {
-      monthlyStats[month].incomeTransactions[t.category] = [];
+    if (!stats.incomeTransactions[t.category]) {
+      stats.incomeTransactions[t.category] = [];
     }
-    monthlyStats[month].incomeTransactions[t.category].push({
+    stats.incomeTransactions[t.category].push({
       date: t.dateStr,
       beneficiary: t.beneficiary,
       details: t.details,
@@ -219,6 +205,7 @@ export function analyzeData(
     summary: {
       total_expenses: totalExpenses,
       total_income: totalIncome,
+      total_allocated: totalAllocated,
       net_balance: netBalance,
       transaction_count: allTransactions.length,
       expense_count: expenses.length,
@@ -234,4 +221,3 @@ export function analyzeData(
     top_expense_merchants: topMerchants
   };
 }
-

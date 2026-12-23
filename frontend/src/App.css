@@ -598,7 +598,7 @@
 .month-stats-container {
   padding: 16px;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px;
 }
 
@@ -1091,7 +1091,7 @@
   }
 
   .hero-metrics {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
 
@@ -1208,7 +1208,7 @@
 
 .hero-metrics {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -1240,6 +1240,14 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.set-aside-block {
+  margin-top: 18px;
+}
+
+.set-aside-block .section-title {
+  margin-bottom: 10px;
 }
 
 .spend-bar {
@@ -1473,6 +1481,7 @@
 }
 
 @media (max-width: 639px) {
+  .hero-metrics,
   .habits-kpis .habits-metrics,
   .habits-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));

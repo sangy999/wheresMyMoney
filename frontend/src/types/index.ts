@@ -35,6 +35,7 @@ export interface CustomCategory {
 export interface MonthlyStats {
   income: number;
   expenses: number;
+  allocated: number;
   netBalance: number;
   transactionCount: number;
   expenseCount: number;
@@ -58,6 +59,7 @@ export interface AnalyzedData {
   summary: {
     total_expenses: number;
     total_income: number;
+    total_allocated: number;
     net_balance: number;
     transaction_count: number;
     expense_count: number;

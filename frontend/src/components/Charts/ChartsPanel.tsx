@@ -12,6 +12,7 @@ import {
   monthlyFlows,
   topMerchants,
 } from '../../utils/chartData';
+import { isSpendingTransaction } from '../../utils/cashflow';
 
 interface ChartsPanelProps {
   onShowActivity: () => void;
@@ -97,7 +98,7 @@ function ChartsContent({ onShowActivity, onActivityQuery }: ChartsPanelProps) {
     () => monthlyFlows(transactions, filterState.dateFrom, filterState.dateTo),
     [transactions, filterState.dateFrom, filterState.dateTo]
   );
-  const hasExpenses = transactions.some(transaction => transaction.type === 'D');
+  const hasExpenses = transactions.some(isSpendingTransaction);
   const hasIncomplete = flows.some(flow => flow.incomplete);
 
   if (flows.length === 0) {

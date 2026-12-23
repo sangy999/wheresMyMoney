@@ -1,4 +1,5 @@
 import { useApp } from '../context/AppContext';
+import { isAllocationCategory } from '../utils/cashflow';
 import { t, translateCategory, sortCategoriesByOrder, EXPENSE_CATEGORY_ORDER } from '../utils/translations';
 import TransactionList from './TransactionList';
 
@@ -16,7 +17,12 @@ export default function OverviewDashboard({ onShowActivity }: OverviewDashboardP
     : null;
   const keptPositive = data.summary.net_balance >= 0;
   const categories = sortCategoriesByOrder(
-    Object.entries(data.expenses_by_category),
+    Object.entries(data.expenses_by_category).filter(([category]) => !isAllocationCategory(category)),
+    EXPENSE_CATEGORY_ORDER,
+    (item) => item[0]
+  );
+  const setAside = sortCategoriesByOrder(
+    Object.entries(data.expenses_by_category).filter(([category]) => isAllocationCategory(category)),
     EXPENSE_CATEGORY_ORDER,
     (item) => item[0]
   );
@@ -49,6 +55,10 @@ export default function OverviewDashboard({ onShowActivity }: OverviewDashboardP
           <div>
             <span>{t('incomeShort', currentLanguage)}</span>
             <strong className="positive">€{data.summary.total_income.toFixed(2)}</strong>
+          </div>
+          <div>
+            <span>{t('setAsideShort', currentLanguage)}</span>
+            <strong>€{data.summary.total_allocated.toFixed(2)}</strong>
           </div>
           <div>
             <span>{t('savingsRateShort', currentLanguage)}</span>
@@ -87,6 +97,29 @@ export default function OverviewDashboard({ onShowActivity }: OverviewDashboardP
                   </button>
                 );
               })}
+            </div>
+          )}
+          {setAside.length > 0 && (
+            <div className="set-aside-block">
+              <h3 className="section-title">{t('setAside', currentLanguage)}</h3>
+              <div className="spend-bars">
+                {setAside.map(([category, amount]) => {
+                  const value = amount as number;
+                  return (
+                    <button
+                      key={category}
+                      type="button"
+                      className="spend-bar"
+                      onClick={() => focusCategory(category)}
+                    >
+                      <div className="spend-bar-top">
+                        <span>{translateCategory(category, currentLanguage)}</span>
+                        <span>€{value.toFixed(2)}</span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>

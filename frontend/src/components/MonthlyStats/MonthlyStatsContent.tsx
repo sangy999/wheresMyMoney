@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { isAllocationCategory } from '../../utils/cashflow';
 import { t, translateCategory, translations, sortCategoriesByOrder, EXPENSE_CATEGORY_ORDER, INCOME_CATEGORY_ORDER } from '../../utils/translations';
 import { Transaction } from '../../types';
 import { generateTransactionId } from '../../utils/csvParser';
@@ -52,7 +53,12 @@ function MonthCard({ month, stats, formatMonthName, maxExpenses }: { month: stri
   const spendWidth = `${Math.max((stats.expenses / maxExpenses) * 100, 4)}%`;
 
   const expenseCategories = sortCategoriesByOrder(
-    Object.entries(stats.expenseCategories || {}),
+    Object.entries(stats.expenseCategories || {}).filter(([category]) => !isAllocationCategory(category)),
+    EXPENSE_CATEGORY_ORDER,
+    (item) => item[0]
+  );
+  const setAsideCategories = sortCategoriesByOrder(
+    Object.entries(stats.expenseCategories || {}).filter(([category]) => isAllocationCategory(category)),
     EXPENSE_CATEGORY_ORDER,
     (item) => item[0]
   );
@@ -83,6 +89,10 @@ function MonthCard({ month, stats, formatMonthName, maxExpenses }: { month: stri
           <span className="month-value negative">€{stats.expenses.toFixed(2)}</span>
         </div>
         <div className="month-stat">
+          <span className="month-label">{t('setAside', currentLanguage)}</span>
+          <span className="month-value">€{(stats.allocated || 0).toFixed(2)}</span>
+        </div>
+        <div className="month-stat">
           <span className="month-label">{t('netBalance', currentLanguage)}</span>
           <span className={`month-value ${netBalanceClass}`}>€{stats.netBalance.toFixed(2)}</span>
         </div>
@@ -102,6 +112,21 @@ function MonthCard({ month, stats, formatMonthName, maxExpenses }: { month: stri
                   category={category}
                   amount={amount as number}
                   total={stats.expenses}
+                  transactions={stats.expenseTransactions[category] || []}
+                  type="expense"
+                />
+              ))}
+            </div>
+          )}
+          {setAsideCategories.length > 0 && (
+            <div className="category-section">
+              <h4 className="category-title">{t('setAside', currentLanguage)}</h4>
+              {setAsideCategories.map(([category, amount]) => (
+                <CategoryItem
+                  key={category}
+                  category={category}
+                  amount={amount as number}
+                  total={stats.allocated || 0}
                   transactions={stats.expenseTransactions[category] || []}
                   type="expense"
                 />

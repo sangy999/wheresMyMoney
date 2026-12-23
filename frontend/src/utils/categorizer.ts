@@ -78,11 +78,20 @@ const SAVINGS_KEYWORDS = [
   'APVALINIMAS TAUPYMUI', 'ROUND UP SAVINGS',
 ];
 
+const DEPOSIT_KEYWORDS = [
+  'INDELIO SUMOS PADIDINIMAS', 'INDELIO SUMOS SUMAZINIMAS',
+  'INDELIO PADIDINIMAS', 'INDELIO SUMAZINIMAS',
+  'TERMINUOTAS INDELIS', 'TERMINUOTO INDELIO', 'TERMINUOTAM INDELIUI',
+  'INDELIO SASKAITA', 'INDELIO SASKAITOS',
+  'INDELIS', 'INDELIO', 'INDELIUI', 'INDELYJE', 'INDELI',
+];
+
 // First match wins. Keep specific merchants above generic words,
 // and keep catch-all retail (Shopping) near the end.
 const EXPENSE_CATEGORIES: Record<string, string[]> = {
   'Investments': INVESTMENT_KEYWORDS,
   'Savings': SAVINGS_KEYWORDS,
+  'Deposits': DEPOSIT_KEYWORDS,
   'Fees': [
     'KOMISINIS', 'KOMISINIAI', 'KOMISINIS MOKESTIS', 'BANKO MOKESTIS',
     'KORTELES MOKESTIS', 'KORTELES APTARNAVIMAS', 'SASKAITOS MOKESTIS',
@@ -174,7 +183,7 @@ const EXPENSE_CATEGORIES: Record<string, string[]> = {
     'PARAMOUNT', 'CRUNCHYROLL', 'MUBI', 'FILMIN',
     'DISCORD', 'DISCORD NITRO', 'TWITCH', 'PATREON',
     'OPENAI', 'CHATGPT', 'ANTHROPIC', 'CLAUDE.AI', 'MIDJOURNEY',
-    'GITHUB', 'GITLAB', 'JETBRAINS',
+    'CURSOR', 'GITHUB', 'GITLAB', 'JETBRAINS',
     'ADOBE', 'CANVA', 'DROPBOX', 'NOTION', 'FIGMA', 'SLACK', 'ZOOM.US',
     'NORDVPN', 'SURFSHARK', 'PROTON VPN', 'PROTONMAIL', '1PASSWORD',
     'BITWARDEN',
@@ -221,6 +230,7 @@ const EXPENSE_CATEGORIES: Record<string, string[]> = {
   'Restaurants': [
     'WOLT', 'BOLT FOOD', 'FOODORA', 'JAMMI', 'UBER EATS', 'WOLT LT',
     'RESTORANAS', 'RESTAURANT', 'VALGYKLA', 'KAVINE', 'KAVINES',
+    'VIRTUVE',
     'CAFE', 'COFFEE', 'BISTRO', 'PICERIJA', 'PIZZA', 'PICA', 'PICERIJOS',
     'MCDONALD', 'MCDONALDS', 'HESBURGER', 'KFC', 'SUBWAY', 'STARBUCKS',
     'COSTA COFFEE', 'BURGER KING', 'DUNKIN',
@@ -455,6 +465,9 @@ export function categorizeTransaction(
     }
     if (isIncome && matchesAny(text, SAVINGS_KEYWORDS)) {
       return 'Savings';
+    }
+    if (isIncome && matchesAny(text, DEPOSIT_KEYWORDS)) {
+      return 'Deposits';
     }
     if (isIncome && matchesAny(text, OTHER_INCOME_KEYWORDS)) {
       return 'Other Income';

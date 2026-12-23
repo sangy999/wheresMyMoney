@@ -1,5 +1,6 @@
 import { Transaction } from '../types';
 import { formatMonth, generateTransactionId, parseDate } from './csvParser';
+import { isSpendingTransaction } from './cashflow';
 import { DetectedSubscription, detectSubscriptions } from './subscriptions';
 
 export interface DayBucket {
@@ -87,7 +88,7 @@ export function analyzeHabits(
   dateTo: string
 ): HabitsAnalysis | null {
   const expenses = transactions.filter(transaction => {
-    if (transaction.type !== 'D') return false;
+    if (!isSpendingTransaction(transaction)) return false;
     return !ignoredTransactions.has(generateTransactionId(transaction));
   });
 
