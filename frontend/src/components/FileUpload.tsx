@@ -3,28 +3,29 @@ import { useApp } from '../context/AppContext';
 import { t } from '../utils/translations';
 
 export default function FileUpload({ compact = false }: { compact?: boolean }) {
-  const { loadCSV, isLoading, currentLanguage, fileName } = useApp();
+  const { loadCSVs, isLoading, currentLanguage, sources } = useApp();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const inputId = compact ? 'csvFileCompact' : 'csvFile';
   const [dragging, setDragging] = useState(false);
+  const hasSources = sources.length > 0;
+  const compactLabel = hasSources ? t('addCsv', currentLanguage) : t('chooseFile', currentLanguage);
 
-  const handleFile = async (file?: File) => {
-    if (file) {
-      await loadCSV(file);
+  const handleFiles = async (fileList?: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    await loadCSVs(Array.from(fileList));
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
     }
   };
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    await handleFile(e.target.files?.[0]);
+    await handleFiles(e.target.files);
   };
 
   const onDrop = async (e: React.DragEvent) => {
     e.preventDefault();
     setDragging(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) {
-      await handleFile(file);
-    }
+    await handleFiles(e.dataTransfer.files);
   };
 
   return (
@@ -43,16 +44,17 @@ export default function FileUpload({ compact = false }: { compact?: boolean }) {
           type="file"
           id={inputId}
           accept=".csv"
+          multiple
           onChange={handleFileSelect}
         />
         <label
           htmlFor={inputId}
-          className={`file-label ${compact ? 'compact' : ''} ${fileName ? 'file-selected' : ''}`}
-          aria-label={compact ? (fileName || t('replaceFile', currentLanguage)) : undefined}
+          className={`file-label ${compact ? 'compact' : ''} ${hasSources ? 'file-selected' : ''}`}
+          aria-label={compact ? compactLabel : undefined}
         >
           {compact ? (
             <>
-              <span className="file-name-full">{fileName || t('replaceFile', currentLanguage)}</span>
+              <span className="file-name-full">{compactLabel}</span>
               <span className="file-name-short">CSV</span>
             </>
           ) : (dragging ? t('dropHint', currentLanguage) : t('chooseFile', currentLanguage))}

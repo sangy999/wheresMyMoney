@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode, useRef } from 'react';
-import { AnalyzedData, ManualEntry, FilterState, Language, Theme, Transaction, CustomCategory } from '../types';
+import { AnalyzedData, ManualEntry, FilterState, Language, Theme, Transaction, CustomCategory, CsvSource } from '../types';
 import { analyzeData, getManualEntriesAsTransactions } from '../utils/analyzer';
 import { parseCSVRow, generateTransactionId, recategorizeTransactions, formatDateForInput, parseDate } from '../utils/csvParser';
+import { collapseCrossFileDuplicates } from '../utils/duplicates';
 import { resolveTheme } from '../utils/theme';
 import { matchesManualEntry, matchesTransaction } from '../utils/filters';
 import Papa from 'papaparse';
@@ -21,10 +22,15 @@ interface AppContextType {
   isLoading: boolean;
   error: string | null;
   editingManualEntryId: string | null;
-  fileName: string | null;
+  sources: CsvSource[];
+  splitDuplicateKeys: Set<string>;
   
   // Actions
   loadCSV: (file: File) => Promise<void>;
+  loadCSVs: (files: File[]) => Promise<void>;
+  removeSource: (sourceId: string) => void;
+  splitDuplicate: (key: string) => void;
+  collapseDuplicate: (key: string) => void;
   addManualEntry: (entry: Omit<ManualEntry, 'id'>) => void;
   updateManualEntry: (id: string, entry: Omit<ManualEntry, 'id'>) => void;
   deleteManualEntry: (id: string) => void;
@@ -58,6 +64,39 @@ function rememberCategories(previouslyKnown: string[], available: string[]): str
   return Array.from(new Set([...previouslyKnown, ...available]));
 }
 
+function parseCsvFile(file: File, customCategories: CustomCategory[]): Promise<Transaction[]> {
+  return new Promise((resolve, reject) => {
+    Papa.parse(file, {
+      header: true,
+      skipEmptyLines: true,
+      complete: (results) => {
+        try {
+          const transactions: Transaction[] = [];
+          for (const row of results.data as Record<string, string>[]) {
+            const transaction = parseCSVRow(row, customCategories);
+            if (transaction) {
+              transactions.push(transaction);
+            }
+          }
+          resolve(transactions);
+        } catch (err) {
+          reject(err);
+        }
+      },
+      error: (err) => {
+        reject(err);
+      }
+    });
+  });
+}
+
+function collectDates(transactions: Transaction[], manualEntries: ManualEntry[]): Date[] {
+  return [
+    ...transactions.map(transaction => transaction.date),
+    ...manualEntries.map(entry => parseDate(entry.date)),
+  ].sort((a, b) => a.getTime() - b.getTime());
+}
+
 const STORAGE_KEYS = {
   LANGUAGE: 'language',
   THEME: 'theme',
@@ -66,14 +105,29 @@ const STORAGE_KEYS = {
   CUSTOM_CATEGORIES: 'customCategories',
 };
 
+const EMPTY_FILTER_STATE: FilterState = {
+  dateFrom: '',
+  dateTo: '',
+  filterExpenses: true,
+  filterIncome: true,
+  amountMin: null,
+  amountMax: null,
+  selectedExpenseCategories: [],
+  selectedIncomeCategories: [],
+  selectedSourceIds: [],
+};
+
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [data, setData] = useState<AnalyzedData | null>(null);
   const [originalData, setOriginalData] = useState<AnalyzedData | null>(null);
   const [allTransactions, setAllTransactions] = useState<Transaction[] | null>(null);
   const [visibleTransactions, setVisibleTransactions] = useState<Transaction[]>([]);
   const rawTransactionsRef = useRef<Transaction[] | null>(null);
+  const sourcesRef = useRef<CsvSource[]>([]);
   const knownExpenseCategoriesRef = useRef<string[]>([]);
   const knownIncomeCategoriesRef = useRef<string[]>([]);
+  const [sources, setSources] = useState<CsvSource[]>([]);
+  const [splitDuplicateKeys, setSplitDuplicateKeys] = useState<Set<string>>(new Set());
   const [manualEntries, setManualEntries] = useState<ManualEntry[]>(() => {
     const saved = localStorage.getItem(STORAGE_KEYS.MANUAL_ENTRIES);
     if (saved) {
@@ -116,18 +170,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editingManualEntryId, setEditingManualEntryId] = useState<string | null>(null);
-  const [fileName, setFileName] = useState<string | null>(null);
   
-  const [filterState, setFilterState] = useState<FilterState>({
-    dateFrom: '',
-    dateTo: '',
-    filterExpenses: true,
-    filterIncome: true,
-    amountMin: null,
-    amountMax: null,
-    selectedExpenseCategories: [],
-    selectedIncomeCategories: [],
-  });
+  const [filterState, setFilterState] = useState<FilterState>(EMPTY_FILTER_STATE);
 
   // Save manual entries to localStorage
   useEffect(() => {
@@ -155,85 +199,183 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     document.documentElement.setAttribute('data-theme', currentTheme);
   }, [currentTheme]);
 
-  const loadCSV = useCallback(async (file: File) => {
+  const applyLoadedTransactions = useCallback((
+    transactions: Transaction[],
+    nextSources: CsvSource[],
+    options: { resetFilters: boolean; addedSourceIds: string[] }
+  ) => {
+    rawTransactionsRef.current = transactions;
+    sourcesRef.current = nextSources;
+    setSources(nextSources);
+
+    const recategorizedTransactions = recategorizeTransactions(transactions, customCategories);
+    setAllTransactions(recategorizedTransactions);
+
+    const collapsed = collapseCrossFileDuplicates(
+      recategorizedTransactions,
+      nextSources.map(source => source.id),
+      splitDuplicateKeys
+    );
+    const analyzed = analyzeData(collapsed, manualEntries, ignoredTransactions);
+    setOriginalData(analyzed);
+    setData(analyzed);
+
+    const dates = collectDates(recategorizedTransactions, manualEntries);
+    const expenseKeys = Object.keys(analyzed.expenses_by_category);
+    const incomeKeys = Object.keys(analyzed.income_by_category);
+
+    if (options.resetFilters) {
+      knownExpenseCategoriesRef.current = expenseKeys;
+      knownIncomeCategoriesRef.current = incomeKeys;
+      setFilterState({
+        dateFrom: dates.length > 0 ? formatDateForInput(dates[0]) : '',
+        dateTo: dates.length > 0 ? formatDateForInput(dates[dates.length - 1]) : '',
+        filterExpenses: true,
+        filterIncome: true,
+        amountMin: null,
+        amountMax: null,
+        selectedExpenseCategories: expenseKeys,
+        selectedIncomeCategories: incomeKeys,
+        selectedSourceIds: nextSources.map(source => source.id),
+      });
+      return;
+    }
+
+    setFilterState(prev => ({
+      ...prev,
+      dateFrom: dates.length > 0 ? formatDateForInput(dates[0]) : '',
+      dateTo: dates.length > 0 ? formatDateForInput(dates[dates.length - 1]) : '',
+      selectedExpenseCategories: mergeSelectedCategories(
+        prev.selectedExpenseCategories,
+        expenseKeys,
+        knownExpenseCategoriesRef.current
+      ),
+      selectedIncomeCategories: mergeSelectedCategories(
+        prev.selectedIncomeCategories,
+        incomeKeys,
+        knownIncomeCategoriesRef.current
+      ),
+      selectedSourceIds: Array.from(new Set([
+        ...prev.selectedSourceIds.filter(sourceId => nextSources.some(source => source.id === sourceId)),
+        ...options.addedSourceIds,
+      ])),
+    }));
+    knownExpenseCategoriesRef.current = rememberCategories(knownExpenseCategoriesRef.current, expenseKeys);
+    knownIncomeCategoriesRef.current = rememberCategories(knownIncomeCategoriesRef.current, incomeKeys);
+  }, [customCategories, ignoredTransactions, manualEntries, splitDuplicateKeys]);
+
+  const loadCSVs = useCallback(async (files: File[]) => {
+    const csvFiles = files.filter(file => file.name.toLowerCase().endsWith('.csv'));
+    if (csvFiles.length === 0) {
+      setError('pleaseSelectFile');
+      return;
+    }
+
     setIsLoading(true);
     setError(null);
-    setFileName(file.name);
-    
+
     try {
-      Papa.parse(file, {
-        header: true,
-        skipEmptyLines: true,
-        complete: (results) => {
-          try {
-            const transactions: Transaction[] = [];
-            for (const row of results.data as Record<string, string>[]) {
-              const transaction = parseCSVRow(row, customCategories);
-              if (transaction) {
-                transactions.push(transaction);
-              }
-            }
-            
-            rawTransactionsRef.current = transactions;
-            const recategorizedTransactions = recategorizeTransactions(transactions, customCategories);
-            setAllTransactions(recategorizedTransactions);
-            const analyzed = analyzeData(recategorizedTransactions, manualEntries, ignoredTransactions);
-            setOriginalData(analyzed);
-            setData(analyzed);
-            
-            const dates = [
-              ...recategorizedTransactions.map(transaction => transaction.date),
-              ...manualEntries.map(entry => parseDate(entry.date)),
-            ].sort((a, b) => a.getTime() - b.getTime());
+      let nextSources = [...sourcesRef.current];
+      let nextTransactions = [...(rawTransactionsRef.current ?? [])];
+      const addedSourceIds: string[] = [];
+      const hadSources = nextSources.length > 0;
 
-            const expenseKeys = Object.keys(analyzed.expenses_by_category);
-            const incomeKeys = Object.keys(analyzed.income_by_category);
-            knownExpenseCategoriesRef.current = expenseKeys;
-            knownIncomeCategoriesRef.current = incomeKeys;
+      for (const file of csvFiles) {
+        const parsed = await parseCsvFile(file, customCategories);
+        const existing = nextSources.find(source => source.name === file.name);
+        const sourceId = existing?.id ?? `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
-            setFilterState({
-              dateFrom: dates.length > 0 ? formatDateForInput(dates[0]) : '',
-              dateTo: dates.length > 0 ? formatDateForInput(dates[dates.length - 1]) : '',
-              filterExpenses: true,
-              filterIncome: true,
-              amountMin: null,
-              amountMax: null,
-              selectedExpenseCategories: expenseKeys,
-              selectedIncomeCategories: incomeKeys,
-            });
-          } catch (err) {
-            console.error('Analysis error:', err);
-            setError('errorAnalyzingData');
-          } finally {
-            setIsLoading(false);
-          }
-        },
-        error: (err) => {
-          console.error('Parse error:', err);
-          setError('errorParsingCSV');
-          setIsLoading(false);
+        if (existing) {
+          nextTransactions = nextTransactions.filter(transaction => transaction.sourceId !== existing.id);
+        } else {
+          nextSources = [...nextSources, { id: sourceId, name: file.name }];
+          addedSourceIds.push(sourceId);
         }
+
+        nextTransactions.push(
+          ...parsed.map(transaction => ({
+            ...transaction,
+            sourceId,
+            sourceName: file.name,
+          }))
+        );
+      }
+
+      applyLoadedTransactions(nextTransactions, nextSources, {
+        resetFilters: !hadSources,
+        addedSourceIds,
       });
     } catch (err) {
-      console.error('Error:', err);
-      setError('errorReadingFile');
+      console.error('Parse error:', err);
+      setError('errorParsingCSV');
+    } finally {
       setIsLoading(false);
     }
-  }, [manualEntries, ignoredTransactions, customCategories]);
+  }, [applyLoadedTransactions, customCategories]);
+
+  const loadCSV = useCallback(async (file: File) => {
+    await loadCSVs([file]);
+  }, [loadCSVs]);
+
+  const removeSource = useCallback((sourceId: string) => {
+    const nextSources = sourcesRef.current.filter(source => source.id !== sourceId);
+    const nextTransactions = (rawTransactionsRef.current ?? []).filter(transaction => transaction.sourceId !== sourceId);
+
+    if (nextSources.length === 0) {
+      rawTransactionsRef.current = null;
+      sourcesRef.current = [];
+      setSources([]);
+      setAllTransactions(null);
+      setOriginalData(null);
+      setData(null);
+      setVisibleTransactions([]);
+      setSplitDuplicateKeys(new Set());
+      setFilterState(EMPTY_FILTER_STATE);
+      knownExpenseCategoriesRef.current = [];
+      knownIncomeCategoriesRef.current = [];
+      return;
+    }
+
+    applyLoadedTransactions(nextTransactions, nextSources, {
+      resetFilters: false,
+      addedSourceIds: [],
+    });
+  }, [applyLoadedTransactions]);
+
+  const splitDuplicate = useCallback((key: string) => {
+    setSplitDuplicateKeys(prev => {
+      const next = new Set(prev);
+      next.add(key);
+      return next;
+    });
+  }, []);
+
+  const collapseDuplicate = useCallback((key: string) => {
+    setSplitDuplicateKeys(prev => {
+      const next = new Set(prev);
+      next.delete(key);
+      return next;
+    });
+  }, []);
 
   const applyFilters = useCallback(() => {
     if (!allTransactions || !originalData) return;
 
     const filtered = allTransactions.filter(transaction => matchesTransaction(transaction, filterState));
+    const collapsed = collapseCrossFileDuplicates(
+      filtered,
+      sources.map(source => source.id),
+      splitDuplicateKeys
+    );
     const filteredManualEntries = manualEntries.filter(entry => matchesManualEntry(entry, filterState));
     const visible = [
-      ...filtered,
+      ...collapsed,
       ...getManualEntriesAsTransactions(filteredManualEntries),
     ].sort((a, b) => b.date.getTime() - a.date.getTime());
 
     setVisibleTransactions(visible);
-    setData(analyzeData(filtered, filteredManualEntries, ignoredTransactions));
-  }, [allTransactions, originalData, manualEntries, ignoredTransactions, filterState]);
+    setData(analyzeData(collapsed, filteredManualEntries, ignoredTransactions));
+  }, [allTransactions, originalData, manualEntries, ignoredTransactions, filterState, sources, splitDuplicateKeys]);
 
   // Re-categorize transactions when custom categories change
   useEffect(() => {
@@ -242,7 +384,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       const recategorizedTransactions = recategorizeTransactions(rawTransactionsRef.current, customCategories);
       setAllTransactions(recategorizedTransactions);
       // Immediately update originalData to ensure statistics refresh
-      const analyzed = analyzeData(recategorizedTransactions, manualEntries, ignoredTransactions);
+      const collapsed = collapseCrossFileDuplicates(
+        recategorizedTransactions,
+        sourcesRef.current.map(source => source.id),
+        splitDuplicateKeys
+      );
+      const analyzed = analyzeData(collapsed, manualEntries, ignoredTransactions);
       setOriginalData(analyzed);
       const expenseKeys = Object.keys(analyzed.expenses_by_category);
       const incomeKeys = Object.keys(analyzed.income_by_category);
@@ -262,7 +409,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       knownExpenseCategoriesRef.current = rememberCategories(knownExpenseCategoriesRef.current, expenseKeys);
       knownIncomeCategoriesRef.current = rememberCategories(knownIncomeCategoriesRef.current, incomeKeys);
     }
-  }, [customCategories, manualEntries, ignoredTransactions]);
+  }, [customCategories, manualEntries, ignoredTransactions, splitDuplicateKeys]);
 
   // Update originalData when transactions, manual entries, or ignored transactions change
   useEffect(() => {
@@ -362,6 +509,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         amountMax: null,
         selectedExpenseCategories: Object.keys(originalData.expenses_by_category),
         selectedIncomeCategories: Object.keys(originalData.income_by_category),
+        selectedSourceIds: sources.map(source => source.id),
       });
     } else {
       setFilterState({
@@ -373,9 +521,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         amountMax: null,
         selectedExpenseCategories: Object.keys(originalData.expenses_by_category),
         selectedIncomeCategories: Object.keys(originalData.income_by_category),
+        selectedSourceIds: sources.map(source => source.id),
       });
     }
-  }, [originalData, allTransactions, manualEntries]);
+  }, [originalData, allTransactions, manualEntries, sources]);
 
   return (
     <AppContext.Provider
@@ -393,8 +542,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         isLoading,
         error,
         editingManualEntryId,
-        fileName,
+        sources,
+        splitDuplicateKeys,
         loadCSV,
+        loadCSVs,
+        removeSource,
+        splitDuplicate,
+        collapseDuplicate,
         addManualEntry,
         updateManualEntry,
         deleteManualEntry,
@@ -414,4 +568,3 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     </AppContext.Provider>
   );
 };
-

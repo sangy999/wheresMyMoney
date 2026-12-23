@@ -8,6 +8,13 @@ export interface Transaction {
   category: string;
   isManual: boolean;
   manualEntryId?: string;
+  sourceId?: string;
+  sourceName?: string;
+}
+
+export interface CsvSource {
+  id: string;
+  name: string;
 }
 
 export interface ManualEntry {
@@ -75,6 +82,7 @@ export interface FilterState {
   amountMax: number | null;
   selectedExpenseCategories: string[];
   selectedIncomeCategories: string[];
+  selectedSourceIds: string[];
 }
 
 export type Language = 'en' | 'lt';

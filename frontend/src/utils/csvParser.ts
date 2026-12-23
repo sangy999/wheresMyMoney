@@ -92,7 +92,7 @@ export function generateTransactionId(transaction: Transaction): string {
   }
   
   // For CSV transactions, create a unique identifier based on transaction properties
-  const key = `${transaction.dateStr}|${transaction.beneficiary}|${transaction.details}|${transaction.amount}|${transaction.type}`;
+  const key = `${transaction.sourceId ?? ''}|${transaction.dateStr}|${transaction.beneficiary}|${transaction.details}|${transaction.amount}|${transaction.type}`;
   
   // Use a simple hash function to create a unique ID that handles Unicode characters
   let hash = 0;

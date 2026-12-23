@@ -14,6 +14,7 @@ export default function FilterSidebar({ variant = 'sidebar', onClose }: FilterSi
     updateFilterState,
     resetFilters,
     currentLanguage,
+    sources,
   } = useApp();
 
   if (!data) return null;
@@ -43,6 +44,14 @@ export default function FilterSidebar({ variant = 'sidebar', onClose }: FilterSi
   const deselectAllCategories = (type: 'expense' | 'income') => {
     const key = type === 'expense' ? 'selectedExpenseCategories' : 'selectedIncomeCategories';
     updateFilterState({ [key]: [] });
+  };
+
+  const handleSourceToggle = (sourceId: string) => {
+    const current = filterState.selectedSourceIds;
+    const updated = current.includes(sourceId)
+      ? current.filter(id => id !== sourceId)
+      : [...current, sourceId];
+    updateFilterState({ selectedSourceIds: updated });
   };
 
   const content = (
@@ -79,6 +88,38 @@ export default function FilterSidebar({ variant = 'sidebar', onClose }: FilterSi
             </div>
           </div>
         </div>
+
+        {sources.length > 0 && (
+          <div className="filter-group">
+            <h3>{t('csvFiles', currentLanguage)}</h3>
+            <div className="checkbox-group">
+              {sources.map((source) => (
+                <label key={source.id}>
+                  <input
+                    type="checkbox"
+                    checked={filterState.selectedSourceIds.includes(source.id)}
+                    onChange={() => handleSourceToggle(source.id)}
+                  />
+                  <span>{source.name}</span>
+                </label>
+              ))}
+            </div>
+            <div className="filter-actions">
+              <button
+                className="filter-btn-small"
+                onClick={() => updateFilterState({ selectedSourceIds: sources.map(source => source.id) })}
+              >
+                {t('selectAll', currentLanguage)}
+              </button>
+              <button
+                className="filter-btn-small"
+                onClick={() => updateFilterState({ selectedSourceIds: [] })}
+              >
+                {t('deselectAll', currentLanguage)}
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="filter-group">
           <h3>{t('transactionType', currentLanguage)}</h3>

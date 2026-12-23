@@ -18,7 +18,7 @@ import './App.css';
 type ViewId = 'overview' | 'activity' | 'monthly' | 'habits' | 'charts';
 
 function AppContent() {
-  const { data, error, currentLanguage } = useApp();
+  const { data, error, currentLanguage, sources, removeSource } = useApp();
   const [view, setView] = useState<ViewId>('overview');
   const [activityQuery, setActivityQuery] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -91,6 +91,24 @@ function AppContent() {
             </button>
           </div>
         </header>
+
+        {data && sources.length > 0 && (
+          <div className="source-list">
+            {sources.map(source => (
+              <span key={source.id} className="source-chip">
+                <span className="source-chip-name">{source.name}</span>
+                <button
+                  type="button"
+                  className="source-chip-remove"
+                  onClick={() => removeSource(source.id)}
+                  aria-label={`${t('removeFile', currentLanguage)} ${source.name}`}
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
 
         {data && (
           <>

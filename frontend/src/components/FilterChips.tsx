@@ -9,7 +9,7 @@ interface FilterChipsProps {
 }
 
 export default function FilterChips({ filtersOpen, onToggleFilters }: FilterChipsProps) {
-  const { data, originalData, allTransactions, manualEntries, filterState, resetFilters, currentLanguage } = useApp();
+  const { data, originalData, allTransactions, manualEntries, filterState, resetFilters, currentLanguage, sources } = useApp();
 
   if (!data || !originalData) return null;
 
@@ -26,7 +26,8 @@ export default function FilterChips({ filtersOpen, onToggleFilters }: FilterChip
     expenseCategories,
     incomeCategories,
     fullDateFrom,
-    fullDateTo
+    fullDateTo,
+    sources.map(source => source.id)
   );
   const selectedExpenses = visibleSelectedCategories(filterState.selectedExpenseCategories, expenseCategories);
   const chips: string[] = [];
@@ -48,6 +49,10 @@ export default function FilterChips({ filtersOpen, onToggleFilters }: FilterChip
     selectedExpenses.length < expenseCategories.length
   ) {
     chips.push(`${selectedExpenses.length}/${expenseCategories.length}`);
+  }
+  const selectedSources = sources.filter(source => filterState.selectedSourceIds.includes(source.id));
+  if (sources.length > 0 && selectedSources.length !== sources.length) {
+    chips.push(`${selectedSources.length}/${sources.length} ${t('csvFiles', currentLanguage)}`);
   }
 
   return (

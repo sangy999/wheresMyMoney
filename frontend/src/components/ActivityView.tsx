@@ -15,7 +15,7 @@ export default function ActivityView({ query, onQueryChange }: ActivityViewProps
     const needle = query.trim().toLowerCase();
     if (!needle) return visibleTransactions;
     return visibleTransactions.filter(transaction => {
-      const haystack = `${transaction.beneficiary} ${transaction.details} ${transaction.category}`.toLowerCase();
+      const haystack = `${transaction.beneficiary} ${transaction.details} ${transaction.category} ${transaction.sourceName ?? ''}`.toLowerCase();
       return haystack.includes(needle);
     });
   }, [query, visibleTransactions]);

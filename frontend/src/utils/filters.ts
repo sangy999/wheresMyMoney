@@ -25,6 +25,10 @@ export function matchesTransaction(transaction: Transaction, filterState: Filter
     if (!filterState.selectedIncomeCategories.includes(transaction.category)) return false;
   }
 
+  if (transaction.sourceId && !filterState.selectedSourceIds.includes(transaction.sourceId)) {
+    return false;
+  }
+
   return true;
 }
 
@@ -66,7 +70,8 @@ export function countActiveFilters(
   expenseCategories: string[],
   incomeCategories: string[],
   fullDateFrom = '',
-  fullDateTo = ''
+  fullDateTo = '',
+  sourceIds: string[] = []
 ): number {
   let count = 0;
   if (isNarrowedDateRange(filterState.dateFrom, filterState.dateTo, fullDateFrom, fullDateTo)) count += 1;
@@ -95,6 +100,12 @@ export function countActiveFilters(
     (incomeCategories.length > 0 && selectedIncome.length === 0)
   ) {
     count += 1;
+  }
+  if (sourceIds.length > 0) {
+    const selectedSources = filterState.selectedSourceIds.filter(sourceId => sourceIds.includes(sourceId));
+    if (selectedSources.length !== sourceIds.length) {
+      count += 1;
+    }
   }
   return count;
 }
