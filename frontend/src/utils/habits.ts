@@ -1,5 +1,6 @@
 import { Transaction } from '../types';
 import { formatMonth, generateTransactionId, parseDate } from './csvParser';
+import { DetectedSubscription, detectSubscriptions } from './subscriptions';
 
 export interface DayBucket {
   total: number;
@@ -30,6 +31,7 @@ export interface HabitsAnalysis {
   byWeekday: WeekdaySpend[];
   busiestWeekday: number | null;
   recurringMerchants: RecurringMerchant[];
+  detectedSubscriptions: DetectedSubscription[];
   expensesPerWeek: number;
   avgDaysBetweenSpendDays: number | null;
   activeDayShare: number;
@@ -178,6 +180,7 @@ export function analyzeHabits(
     byWeekday,
     busiestWeekday,
     recurringMerchants,
+    detectedSubscriptions: detectSubscriptions(expenses),
     expensesPerWeek: expenses.length / (spanDays / 7),
     avgDaysBetweenSpendDays,
     activeDayShare: uniqueSpendDays.length / spanDays,

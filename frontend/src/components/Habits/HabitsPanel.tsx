@@ -10,6 +10,12 @@ function weekdayName(index: number, language: 'en' | 'lt'): string {
   return Array.isArray(fallback) ? fallback[index] : String(index);
 }
 
+function cadenceLabel(cadence: 'weekly' | 'monthly' | 'yearly', language: 'en' | 'lt'): string {
+  if (cadence === 'weekly') return t('cadenceWeekly', language);
+  if (cadence === 'yearly') return t('cadenceYearly', language);
+  return t('cadenceMonthly', language);
+}
+
 export default function HabitsPanel() {
   const { visibleTransactions, ignoredTransactions, filterState, currentLanguage } = useApp();
 
@@ -126,6 +132,29 @@ export default function HabitsPanel() {
             );
           })}
         </div>
+      </section>
+
+      <section className="panel-card">
+        <h3 className="section-title">{t('detectedSubscriptions', currentLanguage)}</h3>
+        {habits.detectedSubscriptions.length === 0 ? (
+          <div className="no-transactions">{t('noDetectedSubscriptions', currentLanguage)}</div>
+        ) : (
+          <div className="habit-merchants">
+            {habits.detectedSubscriptions.map(subscription => (
+              <div key={`${subscription.merchant}-${subscription.typicalAmount}-${subscription.cadence}`} className="habit-merchant">
+                <div className="habit-merchant-name">{subscription.merchant}</div>
+                <div className="habit-merchant-meta">
+                  {cadenceLabel(subscription.cadence, currentLanguage)}
+                  {' · '}
+                  {subscription.charges} {t('subscriptionCharges', currentLanguage)}
+                  {' · '}
+                  {t('typicalAmount', currentLanguage)} €{subscription.typicalAmount.toFixed(2)}
+                </div>
+                <div className="habit-merchant-total">€{subscription.total.toFixed(2)}</div>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="panel-card">

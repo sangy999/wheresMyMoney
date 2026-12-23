@@ -77,20 +77,39 @@ The application automatically categorizes transactions into:
 
 ### Income Categories:
 - **Salary**: Regular employment income
+- **Benefits**: Sodra, pensions, stipends, and other state benefits
+- **Refunds**: Refunds and cashback
+- **Investments**: Fund sales, dividends, and investment withdrawals
+- **Savings**: Withdrawals from savings pots such as E. taupyklė
 - **Other Income**: Other sources of income
 
 ### Expense Categories:
-- **Groceries**: Food and household items
+- **Groceries**: Food and household grocery items
+- **Restaurants**: Dining out and food delivery
 - **Gas/Fuel**: Transportation fuel
+- **Transport**: Public transport, taxis, parking, car service
+- **Housing**: Rent, mortgage, and housing loan payments
+- **Utilities**: Electricity, water, heating, waste, building fees
+- **Telecom**: Phone and internet bills
 - **Subscriptions**: Recurring subscriptions (Netflix, Spotify, etc.)
-- **Restaurants**: Dining out
 - **Shopping**: General purchases
-- **Transport**: Public transport, taxis, etc.
-- **Healthcare**: Medical expenses
+- **Clothing**: Clothes and shoes
+- **Kids**: Toys, baby goods, children's stores
+- **Home**: Furniture, hardware, DIY
+- **Healthcare**: Medical expenses and pharmacies
+- **Personal Care**: Haircuts, cosmetics, beauty
+- **Fitness**: Gyms and sports clubs
+- **Pets**: Pet shops and veterinary care
 - **Insurance**: Insurance payments
-- **Utilities**: Electricity, water, internet, etc.
-- **Transfers**: Money transfers between accounts
+- **Education**: Schools, courses, tuition
+- **Travel**: Hotels, flights, trips
 - **Entertainment**: Movies, games, events
+- **Charity**: Donations and charity payments
+- **Investments**: Mini investicijos, Robur funds, and other investment buys
+- **Savings**: E. taupyklė and other savings round-ups
+- **Cash**: ATM withdrawals
+- **Fees**: Bank fees, taxes, Sodra payments, fines
+- **Transfers**: Money transfers between accounts
 - **Other**: Uncategorized expenses
 
 ## 🎯 Key Features Explained

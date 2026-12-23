@@ -1,5 +1,6 @@
 import { Transaction, CustomCategory } from '../types';
 import { categorizeTransaction } from './categorizer';
+import { applyDetectedSubscriptions } from './subscriptions';
 
 export function getColumnValue(row: Record<string, string>, columnMappings: string[]): string {
   for (const columnName of columnMappings) {
@@ -73,7 +74,7 @@ export function parseCSVRow(row: Record<string, string>, customCategories: Custo
 
 // Helper function to re-categorize existing transactions
 export function recategorizeTransactions(transactions: Transaction[], customCategories: CustomCategory[]): Transaction[] {
-  return transactions.map(t => {
+  const categorized = transactions.map(t => {
     // Don't re-categorize manual entries or opening balance
     if (t.isManual || t.category === 'Opening Balance' || t.category === 'Manual Additions') {
       return t;
@@ -83,6 +84,7 @@ export function recategorizeTransactions(transactions: Transaction[], customCate
       category: categorizeTransaction(t.beneficiary, t.details, customCategories, t.type)
     };
   });
+  return applyDetectedSubscriptions(categorized);
 }
 
 export function generateTransactionId(transaction: Transaction): string {
