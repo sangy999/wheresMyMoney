@@ -92,6 +92,12 @@ const CREDIT_CARD_KEYWORDS = [
   'KREDITO PADENGIMAS', 'KREDITO PADENGIMUI', 'KREDITO KORTELES PADENGIMAS',
 ];
 
+const OWN_ACCOUNT_KEYWORDS = [
+  'PERVEDIMAS TARP SAVO SASKAITU', 'TARP SAVO SASKAITU', 'TARP SAVO SASKAITOS',
+  'SAVO SASKAITA', 'SAVO SASKAITON', 'I SAVO SASKAITA',
+  'TARP SASKAITU', 'INTERNAL TRANSFER',
+];
+
 // First match wins. Keep specific merchants above generic words,
 // and keep catch-all retail (Shopping) near the end.
 const EXPENSE_CATEGORIES: Record<string, string[]> = {
@@ -99,6 +105,7 @@ const EXPENSE_CATEGORIES: Record<string, string[]> = {
   'Savings': SAVINGS_KEYWORDS,
   'Deposits': DEPOSIT_KEYWORDS,
   'Credit card': CREDIT_CARD_KEYWORDS,
+  'Own accounts': OWN_ACCOUNT_KEYWORDS,
   'Fees': [
     'KOMISINIS', 'KOMISINIAI', 'KOMISINIS MOKESTIS', 'BANKO MOKESTIS',
     'KORTELES MOKESTIS', 'KORTELES APTARNAVIMAS', 'SASKAITOS MOKESTIS',
@@ -478,6 +485,9 @@ export function categorizeTransaction(
     }
     if (isIncome && matchesAny(text, CREDIT_CARD_KEYWORDS)) {
       return 'Credit card';
+    }
+    if (isIncome && matchesAny(text, OWN_ACCOUNT_KEYWORDS)) {
+      return 'Own accounts';
     }
     if (isIncome && matchesAny(text, OTHER_INCOME_KEYWORDS)) {
       return 'Other Income';

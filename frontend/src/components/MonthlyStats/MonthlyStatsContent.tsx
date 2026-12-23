@@ -59,7 +59,7 @@ function MonthCard({ month, stats, formatMonthName, maxExpenses }: { month: stri
     EXPENSE_CATEGORY_ORDER,
     (item) => item[0]
   );
-  const creditCardCategories = sortCategoriesByOrder(
+  const neutralDebitCategories = sortCategoriesByOrder(
     Object.entries(stats.expenseCategories || {}).filter(([category]) => isNeutralCategory(category)),
     EXPENSE_CATEGORY_ORDER,
     (item) => item[0]
@@ -74,7 +74,7 @@ function MonthCard({ month, stats, formatMonthName, maxExpenses }: { month: stri
     INCOME_CATEGORY_ORDER,
     (item) => item[0]
   );
-  const creditCardCredits = sortCategoriesByOrder(
+  const neutralCreditCategories = sortCategoriesByOrder(
     Object.entries(stats.incomeCategories || {}).filter(([category]) => isNeutralCategory(category)),
     INCOME_CATEGORY_ORDER,
     (item) => item[0]
@@ -130,10 +130,9 @@ function MonthCard({ month, stats, formatMonthName, maxExpenses }: { month: stri
               ))}
             </div>
           )}
-          {(creditCardCategories.length > 0 || creditCardCredits.length > 0) && (
+          {(neutralDebitCategories.length > 0 || neutralCreditCategories.length > 0) && (
             <div className="category-section">
-              <h4 className="category-title">{translateCategory('Credit card', currentLanguage)}</h4>
-              {creditCardCategories.map(([category, amount]) => (
+              {neutralDebitCategories.map(([category, amount]) => (
                 <CategoryItem
                   key={category}
                   category={category}
@@ -143,7 +142,7 @@ function MonthCard({ month, stats, formatMonthName, maxExpenses }: { month: stri
                   type="expense"
                 />
               ))}
-              {creditCardCredits.map(([category, amount]) => (
+              {neutralCreditCategories.map(([category, amount]) => (
                 <CategoryItem
                   key={`${category}-credit`}
                   category={category}

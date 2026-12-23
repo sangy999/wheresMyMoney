@@ -1,21 +1,120 @@
 import { useApp } from '../context/AppContext';
-import { isAllocationCategory, isNeutralCategory } from '../utils/cashflow';
+import { computeCurrentWealth, isAllocationCategory, isNeutralCategory } from '../utils/cashflow';
+import { getManualEntriesAsTransactions } from '../utils/analyzer';
+import { collapseCrossFileDuplicates } from '../utils/duplicates';
+import { parseDate } from '../utils/csvParser';
+import { matchesDateRange } from '../utils/filters';
+import { Language, Transaction } from '../types';
 import { t, translateCategory, sortCategoriesByOrder, EXPENSE_CATEGORY_ORDER } from '../utils/translations';
 import TransactionList from './TransactionList';
+
+function formatEuro(amount: number): string {
+  return `€${amount.toFixed(2)}`;
+}
+
+function startOfDay(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function inclusiveDays(from: Date, to: Date): number {
+  const ms = startOfDay(to).getTime() - startOfDay(from).getTime();
+  return Math.max(1, Math.round(ms / 86400000) + 1);
+}
+
+function monthsTouched(from: Date, to: Date): number {
+  return (to.getFullYear() - from.getFullYear()) * 12 + (to.getMonth() - from.getMonth()) + 1;
+}
+
+function lithuanianPlural(count: number, one: string, few: string, many: string): string {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return one;
+  if (mod10 >= 2 && mod10 <= 9 && (mod100 < 12 || mod100 > 19)) return few;
+  return many;
+}
+
+function periodUnitLabel(count: number, unit: 'days' | 'months', language: Language): string {
+  if (language === 'lt') {
+    const one = t(unit === 'days' ? 'periodDaysOne' : 'periodMonthsOne', language);
+    const few = t(unit === 'days' ? 'periodDaysFew' : 'periodMonthsFew', language).replace('{count}', String(count));
+    const many = t(unit === 'days' ? 'periodDaysMany' : 'periodMonthsMany', language).replace('{count}', String(count));
+    return lithuanianPlural(count, one, few, many);
+  }
+  if (count === 1) return t(unit === 'days' ? 'periodDaysOne' : 'periodMonthsOne', language);
+  return t(unit === 'days' ? 'periodDaysMany' : 'periodMonthsMany', language).replace('{count}', String(count));
+}
+
+function periodBounds(
+  dateFrom: string,
+  dateTo: string,
+  transactions: Transaction[]
+): { from: Date; to: Date } | null {
+  if (dateFrom && dateTo) {
+    return { from: parseDate(dateFrom), to: parseDate(dateTo) };
+  }
+  if (transactions.length === 0) return null;
+  const times = transactions.map(transaction => transaction.date.getTime());
+  return { from: new Date(Math.min(...times)), to: new Date(Math.max(...times)) };
+}
+
+function formatPeriodLabel(
+  dateFrom: string,
+  dateTo: string,
+  transactions: Transaction[],
+  language: Language
+): string | null {
+  const bounds = periodBounds(dateFrom, dateTo, transactions);
+  if (!bounds) return null;
+  const days = inclusiveDays(bounds.from, bounds.to);
+  const months = monthsTouched(bounds.from, bounds.to);
+  if (months >= 2 || days >= 28) {
+    return periodUnitLabel(months, 'months', language);
+  }
+  return periodUnitLabel(days, 'days', language);
+}
 
 interface OverviewDashboardProps {
   onShowActivity: () => void;
 }
 
 export default function OverviewDashboard({ onShowActivity }: OverviewDashboardProps) {
-  const { data, visibleTransactions, currentLanguage, updateFilterState } = useApp();
+  const {
+    data,
+    visibleTransactions,
+    currentLanguage,
+    updateFilterState,
+    allTransactions,
+    manualEntries,
+    sources,
+    splitDuplicateKeys,
+    filterState,
+  } = useApp();
 
   if (!data) return null;
 
-  const savingsRate = data.summary.total_income > 0
-    ? (data.summary.net_balance / data.summary.total_income) * 100
-    : null;
   const keptPositive = data.summary.net_balance >= 0;
+  const csvPeriodTransactions = (allTransactions ?? []).filter(transaction =>
+    matchesDateRange(transaction.date, filterState.dateFrom, filterState.dateTo)
+  );
+  const periodLabel = formatPeriodLabel(
+    '',
+    '',
+    csvPeriodTransactions.length > 0 ? csvPeriodTransactions : visibleTransactions,
+    currentLanguage
+  );
+  const keptLabel = periodLabel
+    ? t(keptPositive ? 'youKeptOverPeriod' : 'youOverspentOverPeriod', currentLanguage).replace('{period}', periodLabel)
+    : t(keptPositive ? 'youKept' : 'youOverspent', currentLanguage);
+  const wealthTransactions = [
+    ...collapseCrossFileDuplicates(
+      allTransactions ?? [],
+      sources.map(source => source.id),
+      splitDuplicateKeys
+    ),
+    ...getManualEntriesAsTransactions(manualEntries),
+  ];
+  const wealth = computeCurrentWealth(wealthTransactions);
+  const ownedPositive = (wealth.owned ?? 0) >= 0;
   const categories = sortCategoriesByOrder(
     Object.entries(data.expenses_by_category).filter(([category]) =>
       !isAllocationCategory(category) && !isNeutralCategory(category)
@@ -28,7 +127,7 @@ export default function OverviewDashboard({ onShowActivity }: OverviewDashboardP
     EXPENSE_CATEGORY_ORDER,
     (item) => item[0]
   );
-  const creditCard = sortCategoriesByOrder(
+  const neutralMoves = sortCategoriesByOrder(
     Object.entries(data.expenses_by_category).filter(([category]) => isNeutralCategory(category)),
     EXPENSE_CATEGORY_ORDER,
     (item) => item[0]
@@ -48,28 +147,45 @@ export default function OverviewDashboard({ onShowActivity }: OverviewDashboardP
   return (
     <div className="overview">
       <section className="hero-panel">
-        <p className="hero-kicker">
-          {keptPositive ? t('youKept', currentLanguage) : t('youOverspent', currentLanguage)}
-        </p>
-        <p className={`hero-amount ${keptPositive ? 'positive' : 'negative'}`}>
-          €{Math.abs(data.summary.net_balance).toFixed(2)}
-        </p>
-        <div className="hero-metrics">
-          <div>
-            <span>{t('spentShort', currentLanguage)}</span>
-            <strong className="negative">€{data.summary.total_expenses.toFixed(2)}</strong>
+        <div className="hero-split">
+          <div className="hero-side">
+            <p className="hero-kicker">
+              {keptLabel}
+            </p>
+            <p className={`hero-amount ${keptPositive ? 'positive' : 'negative'}`}>
+              {formatEuro(Math.abs(data.summary.net_balance))}
+            </p>
+            <div className="hero-metrics hero-metrics-period">
+              <div>
+                <span>{t('spentShort', currentLanguage)}</span>
+                <strong className="negative">{formatEuro(data.summary.total_expenses)}</strong>
+              </div>
+              <div>
+                <span>{t('incomeShort', currentLanguage)}</span>
+                <strong className="positive">{formatEuro(data.summary.total_income)}</strong>
+              </div>
+            </div>
           </div>
-          <div>
-            <span>{t('incomeShort', currentLanguage)}</span>
-            <strong className="positive">€{data.summary.total_income.toFixed(2)}</strong>
-          </div>
-          <div>
-            <span>{t('setAsideShort', currentLanguage)}</span>
-            <strong>€{data.summary.total_allocated.toFixed(2)}</strong>
-          </div>
-          <div>
-            <span>{t('savingsRateShort', currentLanguage)}</span>
-            <strong>{savingsRate === null ? '—' : `${savingsRate.toFixed(0)}%`}</strong>
+          <div className="hero-divider" aria-hidden="true" />
+          <div className="hero-side">
+            <p className="hero-kicker">{t('currentOwned', currentLanguage)}</p>
+            <p className={`hero-amount ${wealth.owned === null ? '' : ownedPositive ? 'positive' : 'negative'}`}>
+              {wealth.owned === null ? '—' : formatEuro(wealth.owned)}
+            </p>
+            <div className="hero-metrics hero-metrics-wealth">
+              <div>
+                <span>{t('setAsideShort', currentLanguage)}</span>
+                <strong>{formatEuro(wealth.setAside)}</strong>
+              </div>
+              <div>
+                <span>{t('ownAccountsShort', currentLanguage)}</span>
+                <strong>{formatEuro(wealth.ownAccounts)}</strong>
+              </div>
+              <div>
+                <span>{t('closingBalance', currentLanguage)}</span>
+                <strong>{wealth.closing === null ? '—' : formatEuro(wealth.closing)}</strong>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -106,11 +222,10 @@ export default function OverviewDashboard({ onShowActivity }: OverviewDashboardP
               })}
             </div>
           )}
-          {creditCard.length > 0 && (
+          {neutralMoves.length > 0 && (
             <div className="set-aside-block">
-              <h3 className="section-title">{translateCategory('Credit card', currentLanguage)}</h3>
               <div className="spend-bars">
-                {creditCard.map(([category, amount]) => {
+                {neutralMoves.map(([category, amount]) => {
                   const value = amount as number;
                   return (
                     <button

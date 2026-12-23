@@ -14,7 +14,7 @@
 
 .top-bar {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-2);
   min-height: var(--topbar-h);
@@ -26,8 +26,11 @@
 .top-bar-brand {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
   min-width: 0;
+  flex: 1;
+  min-height: var(--touch);
 }
 
 .top-bar-brand h1 {
@@ -45,6 +48,7 @@
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+  min-height: var(--touch);
 }
 
 .icon-btn,
@@ -244,10 +248,9 @@
 .source-list {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
-  padding: 10px 20px;
-  background: var(--bg-container);
-  border-bottom: 1px solid var(--border-color);
+  min-width: 0;
 }
 
 .source-chip {
@@ -1001,6 +1004,11 @@
   .top-bar-brand {
     width: auto;
     flex: 1;
+    gap: 8px;
+  }
+
+  .source-chip-name {
+    max-width: 96px;
   }
 
   .top-bar-actions {
@@ -1090,9 +1098,23 @@
     grid-template-columns: 1fr;
   }
 
+  .hero-split {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .hero-divider {
+    width: 100%;
+    height: 1px;
+  }
+
   .hero-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
+  }
+
+  .hero-metrics-wealth {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .hero-metrics strong {
@@ -1206,10 +1228,34 @@
   margin-bottom: 18px;
 }
 
+.hero-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 20px;
+  align-items: stretch;
+}
+
+.hero-side {
+  min-width: 0;
+}
+
+.hero-divider {
+  width: 1px;
+  background: var(--border-color);
+}
+
 .hero-metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
+}
+
+.hero-metrics-period {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.hero-metrics-wealth {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .hero-metrics span {
@@ -1470,6 +1516,16 @@
 }
 
 @media (max-width: 1099px) {
+  .hero-split {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .hero-divider {
+    width: 100%;
+    height: 1px;
+  }
+
   .overview-grid,
   .habits-grid {
     grid-template-columns: 1fr;
@@ -1482,6 +1538,7 @@
 
 @media (max-width: 639px) {
   .hero-metrics,
+  .hero-metrics-wealth,
   .habits-kpis .habits-metrics,
   .habits-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -208,6 +208,7 @@ export function categoryColorMap(categories: string[], paletteSize: number): Rec
     'Savings',
     'Deposits',
     'Credit card',
+    'Own accounts',
     'Cash',
     'Fees',
     'Transfers',

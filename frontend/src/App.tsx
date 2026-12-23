@@ -78,6 +78,23 @@ function AppContent() {
           <div className="top-bar-brand">
             <h1>{t('appTitle', currentLanguage)}</h1>
             {data && <FileUpload compact />}
+            {data && sources.length > 0 && (
+              <div className="source-list">
+                {sources.map(source => (
+                  <span key={source.id} className="source-chip">
+                    <span className="source-chip-name">{source.name}</span>
+                    <button
+                      type="button"
+                      className="source-chip-remove"
+                      onClick={() => removeSource(source.id)}
+                      aria-label={`${t('removeFile', currentLanguage)} ${source.name}`}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
           <div className="top-bar-actions">
             <LanguageSwitcher />
@@ -91,24 +108,6 @@ function AppContent() {
             </button>
           </div>
         </header>
-
-        {data && sources.length > 0 && (
-          <div className="source-list">
-            {sources.map(source => (
-              <span key={source.id} className="source-chip">
-                <span className="source-chip-name">{source.name}</span>
-                <button
-                  type="button"
-                  className="source-chip-remove"
-                  onClick={() => removeSource(source.id)}
-                  aria-label={`${t('removeFile', currentLanguage)} ${source.name}`}
-                >
-                  ×
-                </button>
-              </span>
-            ))}
-          </div>
-        )}
 
         {data && (
           <>
