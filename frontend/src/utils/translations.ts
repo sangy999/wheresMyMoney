@@ -160,6 +160,7 @@ export const translations: Record<Language, Translations> = {
       "Investments": "Investments",
       "Savings": "Savings",
       "Deposits": "Deposits",
+      "Credit card": "Credit card",
       "Transfers": "Transfers",
       "Entertainment": "Entertainment",
       "Other": "Other",
@@ -356,6 +357,7 @@ export const translations: Record<Language, Translations> = {
       "Investments": "Investicijos",
       "Savings": "Taupymas",
       "Deposits": "Indėlis",
+      "Credit card": "Kredito kortelė",
       "Transfers": "Pervedimai",
       "Entertainment": "Pramogos",
       "Other": "Kita",
@@ -443,6 +445,7 @@ export const EXPENSE_CATEGORY_ORDER = [
   'Investments',
   'Savings',
   'Deposits',
+  'Credit card',
   'Cash',
   'Fees',
   'Transfers',
@@ -456,6 +459,7 @@ export const INCOME_CATEGORY_ORDER = [
   'Investments',
   'Savings',
   'Deposits',
+  'Credit card',
   'Other Income'
 ];
 

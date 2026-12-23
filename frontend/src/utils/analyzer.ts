@@ -2,6 +2,7 @@ import { Transaction, ManualEntry, AnalyzedData, MonthlyStats } from '../types';
 import { parseDate, formatMonth, generateTransactionId } from './csvParser';
 import {
   isAllocationOutflow,
+  isNeutralCategory,
   isRealIncomeTransaction,
   isSpendingTransaction,
 } from './cashflow';
@@ -125,6 +126,17 @@ export function analyzeData(
       stats.expenseCategories[t.category] = 0;
     }
     stats.expenseCategories[t.category] += t.amount;
+  });
+
+  nonIgnoredTransactions.filter(t => isNeutralCategory(t.category)).forEach(t => {
+    const month = formatMonth(t.date);
+    const stats = ensureMonth(monthlyStats, month);
+    stats.transactionCount++;
+    const bucket = t.type === 'D' ? stats.expenseCategories : stats.incomeCategories;
+    if (!bucket[t.category]) {
+      bucket[t.category] = 0;
+    }
+    bucket[t.category] += t.amount;
   });
   
   // Process all debits (including ignored) for display

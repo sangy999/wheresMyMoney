@@ -140,7 +140,8 @@ export function detectSubscriptions(transactions: Transaction[]): DetectedSubscr
     transaction.category !== 'Manual Additions' &&
     transaction.category !== 'Investments' &&
     transaction.category !== 'Savings' &&
-    transaction.category !== 'Deposits'
+    transaction.category !== 'Deposits' &&
+    transaction.category !== 'Credit card'
   );
 
   const byMerchant = new Map<string, Transaction[]>();

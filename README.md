@@ -82,6 +82,7 @@ The application automatically categorizes transactions into:
 - **Investments**: Fund sales and investment withdrawals. Dividend credits stay in this category and still count as income.
 - **Savings**: Withdrawals from savings pots such as E. taupyklė. These credits are not counted as income.
 - **Deposits**: Term-deposit decreases and maturities. These credits are not counted as income. Deposit interest stays in Other Income.
+- **Credit card**: Card-account side of `Kredito padengimas`. This credit is not counted as income.
 - **Other Income**: Other sources of income
 
 ### Expense Categories:
@@ -109,6 +110,7 @@ The application automatically categorizes transactions into:
 - **Investments**: Mini investicijos, Robur funds, and other investment buys. These debits are set aside, not counted as spending.
 - **Savings**: E. taupyklė and other savings round-ups. These debits are set aside, not counted as spending.
 - **Deposits**: Term deposits, including `Indėlio sumos padidinimas`. These debits are set aside, not counted as spending.
+- **Credit card**: `Kredito padengimas` between a checking account and a credit-card account. These debits are not counted as spending.
 - **Cash**: ATM withdrawals
 - **Fees**: Bank fees, taxes, Sodra payments, fines
 - **Transfers**: Money transfers between accounts

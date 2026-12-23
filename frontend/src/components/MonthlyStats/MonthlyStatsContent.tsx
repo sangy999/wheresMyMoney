@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { isAllocationCategory } from '../../utils/cashflow';
+import { isAllocationCategory, isNeutralCategory } from '../../utils/cashflow';
 import { t, translateCategory, translations, sortCategoriesByOrder, EXPENSE_CATEGORY_ORDER, INCOME_CATEGORY_ORDER } from '../../utils/translations';
 import { Transaction } from '../../types';
 import { generateTransactionId } from '../../utils/csvParser';
@@ -53,7 +53,14 @@ function MonthCard({ month, stats, formatMonthName, maxExpenses }: { month: stri
   const spendWidth = `${Math.max((stats.expenses / maxExpenses) * 100, 4)}%`;
 
   const expenseCategories = sortCategoriesByOrder(
-    Object.entries(stats.expenseCategories || {}).filter(([category]) => !isAllocationCategory(category)),
+    Object.entries(stats.expenseCategories || {}).filter(([category]) =>
+      !isAllocationCategory(category) && !isNeutralCategory(category)
+    ),
+    EXPENSE_CATEGORY_ORDER,
+    (item) => item[0]
+  );
+  const creditCardCategories = sortCategoriesByOrder(
+    Object.entries(stats.expenseCategories || {}).filter(([category]) => isNeutralCategory(category)),
     EXPENSE_CATEGORY_ORDER,
     (item) => item[0]
   );
@@ -63,7 +70,12 @@ function MonthCard({ month, stats, formatMonthName, maxExpenses }: { month: stri
     (item) => item[0]
   );
   const incomeCategories = sortCategoriesByOrder(
-    Object.entries(stats.incomeCategories || {}),
+    Object.entries(stats.incomeCategories || {}).filter(([category]) => !isNeutralCategory(category)),
+    INCOME_CATEGORY_ORDER,
+    (item) => item[0]
+  );
+  const creditCardCredits = sortCategoriesByOrder(
+    Object.entries(stats.incomeCategories || {}).filter(([category]) => isNeutralCategory(category)),
     INCOME_CATEGORY_ORDER,
     (item) => item[0]
   );
@@ -114,6 +126,31 @@ function MonthCard({ month, stats, formatMonthName, maxExpenses }: { month: stri
                   total={stats.expenses}
                   transactions={stats.expenseTransactions[category] || []}
                   type="expense"
+                />
+              ))}
+            </div>
+          )}
+          {(creditCardCategories.length > 0 || creditCardCredits.length > 0) && (
+            <div className="category-section">
+              <h4 className="category-title">{translateCategory('Credit card', currentLanguage)}</h4>
+              {creditCardCategories.map(([category, amount]) => (
+                <CategoryItem
+                  key={category}
+                  category={category}
+                  amount={amount as number}
+                  total={amount as number}
+                  transactions={stats.expenseTransactions[category] || []}
+                  type="expense"
+                />
+              ))}
+              {creditCardCredits.map(([category, amount]) => (
+                <CategoryItem
+                  key={`${category}-credit`}
+                  category={category}
+                  amount={amount as number}
+                  total={amount as number}
+                  transactions={stats.incomeTransactions[category] || []}
+                  type="income"
                 />
               ))}
             </div>
