@@ -2,11 +2,9 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.tsx'
 import './index.css'
+import { resolveTheme } from './utils/theme'
 
-// Apply theme on initial load before React renders
-const savedTheme = localStorage.getItem('theme');
-const validThemes = ['light', 'dark', 'blue', 'green', 'purple', 'orange'];
-const theme = (savedTheme && validThemes.includes(savedTheme)) ? savedTheme : 'dark';
+const theme = resolveTheme(localStorage.getItem('theme'));
 document.documentElement.setAttribute('data-theme', theme);
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
@@ -14,4 +12,3 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <App />
   </React.StrictMode>,
 )
-

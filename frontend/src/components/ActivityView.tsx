@@ -1,0 +1,37 @@
+import { useMemo, useState } from 'react';
+import { useApp } from '../context/AppContext';
+import { t } from '../utils/translations';
+import TransactionList from './TransactionList';
+
+export default function ActivityView() {
+  const { visibleTransactions, currentLanguage } = useApp();
+  const [query, setQuery] = useState('');
+
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return visibleTransactions;
+    return visibleTransactions.filter(transaction => {
+      const haystack = `${transaction.beneficiary} ${transaction.details} ${transaction.category}`.toLowerCase();
+      return haystack.includes(needle);
+    });
+  }, [query, visibleTransactions]);
+
+  return (
+    <div className="activity-view">
+      <div className="activity-toolbar">
+        <h2 className="section-title">{t('activity', currentLanguage)}</h2>
+        <input
+          className="search-input"
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t('searchTransactions', currentLanguage)}
+        />
+      </div>
+      <TransactionList
+        transactions={filtered}
+        emptyLabel={query ? t('noMatchingTransactions', currentLanguage) : t('noTransactions', currentLanguage)}
+      />
+    </div>
+  );
+}

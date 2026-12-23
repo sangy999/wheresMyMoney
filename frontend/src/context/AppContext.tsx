@@ -1,7 +1,9 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode, useRef } from 'react';
 import { AnalyzedData, ManualEntry, FilterState, Language, Theme, Transaction, CustomCategory } from '../types';
-import { analyzeData } from '../utils/analyzer';
-import { parseCSVRow, generateTransactionId, recategorizeTransactions } from '../utils/csvParser';
+import { analyzeData, getManualEntriesAsTransactions } from '../utils/analyzer';
+import { parseCSVRow, generateTransactionId, recategorizeTransactions, formatDateForInput, parseDate } from '../utils/csvParser';
+import { resolveTheme } from '../utils/theme';
+import { matchesManualEntry, matchesTransaction } from '../utils/filters';
 import Papa from 'papaparse';
 
 interface AppContextType {
@@ -9,6 +11,7 @@ interface AppContextType {
   data: AnalyzedData | null;
   originalData: AnalyzedData | null;
   allTransactions: Transaction[] | null;
+  visibleTransactions: Transaction[];
   manualEntries: ManualEntry[];
   customCategories: CustomCategory[];
   ignoredTransactions: Set<string>;
@@ -45,6 +48,16 @@ export const useApp = () => {
   return context;
 };
 
+function mergeSelectedCategories(selected: string[], available: string[], previouslyKnown: string[]): string[] {
+  const kept = selected.filter(category => available.includes(category) || previouslyKnown.includes(category));
+  const added = available.filter(category => !previouslyKnown.includes(category) && !kept.includes(category));
+  return [...kept, ...added];
+}
+
+function rememberCategories(previouslyKnown: string[], available: string[]): string[] {
+  return Array.from(new Set([...previouslyKnown, ...available]));
+}
+
 const STORAGE_KEYS = {
   LANGUAGE: 'language',
   THEME: 'theme',
@@ -57,7 +70,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [data, setData] = useState<AnalyzedData | null>(null);
   const [originalData, setOriginalData] = useState<AnalyzedData | null>(null);
   const [allTransactions, setAllTransactions] = useState<Transaction[] | null>(null);
+  const [visibleTransactions, setVisibleTransactions] = useState<Transaction[]>([]);
   const rawTransactionsRef = useRef<Transaction[] | null>(null);
+  const knownExpenseCategoriesRef = useRef<string[]>([]);
+  const knownIncomeCategoriesRef = useRef<string[]>([]);
   const [manualEntries, setManualEntries] = useState<ManualEntry[]>(() => {
     const saved = localStorage.getItem(STORAGE_KEYS.MANUAL_ENTRIES);
     if (saved) {
@@ -95,13 +111,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return (localStorage.getItem(STORAGE_KEYS.LANGUAGE) || 'en') as Language;
   });
   const [currentTheme, setCurrentTheme] = useState<Theme>(() => {
-    const savedTheme = localStorage.getItem(STORAGE_KEYS.THEME);
-    const validThemes: Theme[] = ['light', 'dark', 'blue', 'green', 'purple', 'orange'];
-    if (savedTheme && validThemes.includes(savedTheme as Theme)) {
-      return savedTheme as Theme;
-    }
-    // Default to dark theme if no preference saved
-    return 'dark';
+    return resolveTheme(localStorage.getItem(STORAGE_KEYS.THEME));
   });
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -171,12 +181,26 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             setOriginalData(analyzed);
             setData(analyzed);
             
-            // Initialize filter state with all categories selected
-            setFilterState(prev => ({
-              ...prev,
-              selectedExpenseCategories: Object.keys(analyzed.expenses_by_category),
-              selectedIncomeCategories: Object.keys(analyzed.income_by_category),
-            }));
+            const dates = [
+              ...recategorizedTransactions.map(transaction => transaction.date),
+              ...manualEntries.map(entry => parseDate(entry.date)),
+            ].sort((a, b) => a.getTime() - b.getTime());
+
+            const expenseKeys = Object.keys(analyzed.expenses_by_category);
+            const incomeKeys = Object.keys(analyzed.income_by_category);
+            knownExpenseCategoriesRef.current = expenseKeys;
+            knownIncomeCategoriesRef.current = incomeKeys;
+
+            setFilterState({
+              dateFrom: dates.length > 0 ? formatDateForInput(dates[0]) : '',
+              dateTo: dates.length > 0 ? formatDateForInput(dates[dates.length - 1]) : '',
+              filterExpenses: true,
+              filterIncome: true,
+              amountMin: null,
+              amountMax: null,
+              selectedExpenseCategories: expenseKeys,
+              selectedIncomeCategories: incomeKeys,
+            });
           } catch (err) {
             console.error('Analysis error:', err);
             setError('errorAnalyzingData');
@@ -199,72 +223,16 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const applyFilters = useCallback(() => {
     if (!allTransactions || !originalData) return;
-    
-    // Filter transactions based on filter state
-    const filtered = allTransactions.filter(t => {
-      // Date filter
-      if (filterState.dateFrom) {
-        const filterDate = new Date(filterState.dateFrom);
-        if (t.date < filterDate) return false;
-      }
-      if (filterState.dateTo) {
-        const filterDate = new Date(filterState.dateTo);
-        filterDate.setHours(23, 59, 59, 999);
-        if (t.date > filterDate) return false;
-      }
-      
-      // Type filter
-      if (!filterState.filterExpenses && t.type === 'D') return false;
-      if (!filterState.filterIncome && t.type === 'K') return false;
-      
-      // Amount filter
-      if (filterState.amountMin !== null && Math.abs(t.amount) < filterState.amountMin) return false;
-      if (filterState.amountMax !== null && Math.abs(t.amount) > filterState.amountMax) return false;
-      
-      // Category filter
-      if (t.type === 'D' && filterState.selectedExpenseCategories.length > 0) {
-        if (!filterState.selectedExpenseCategories.includes(t.category)) return false;
-      }
-      if (t.type === 'K' && filterState.selectedIncomeCategories.length > 0) {
-        if (!filterState.selectedIncomeCategories.includes(t.category)) return false;
-      }
-      
-      return true;
-    });
-    
-    // Filter manual entries
-    const filteredManualEntries = manualEntries.filter(entry => {
-      const entryDate = new Date(entry.date);
-      
-      if (filterState.dateFrom) {
-        const filterDate = new Date(filterState.dateFrom);
-        if (entryDate < filterDate) return false;
-      }
-      if (filterState.dateTo) {
-        const filterDate = new Date(filterState.dateTo);
-        filterDate.setHours(23, 59, 59, 999);
-        if (entryDate > filterDate) return false;
-      }
-      
-      if (!filterState.filterExpenses && entry.type === 'D') return false;
-      if (!filterState.filterIncome && entry.type === 'K') return false;
-      
-      if (filterState.amountMin !== null && Math.abs(entry.amount) < filterState.amountMin) return false;
-      if (filterState.amountMax !== null && Math.abs(entry.amount) > filterState.amountMax) return false;
-      
-      if (entry.type === 'D' && filterState.selectedExpenseCategories.length > 0) {
-        if (!filterState.selectedExpenseCategories.includes('Manual Additions')) return false;
-      }
-      if (entry.type === 'K' && filterState.selectedIncomeCategories.length > 0) {
-        if (!filterState.selectedIncomeCategories.includes('Manual Additions')) return false;
-      }
-      
-      return true;
-    });
-    
-    // Re-analyze with filtered data
-    const filteredData = analyzeData(filtered, filteredManualEntries, ignoredTransactions);
-    setData(filteredData);
+
+    const filtered = allTransactions.filter(transaction => matchesTransaction(transaction, filterState));
+    const filteredManualEntries = manualEntries.filter(entry => matchesManualEntry(entry, filterState));
+    const visible = [
+      ...filtered,
+      ...getManualEntriesAsTransactions(filteredManualEntries),
+    ].sort((a, b) => b.date.getTime() - a.date.getTime());
+
+    setVisibleTransactions(visible);
+    setData(analyzeData(filtered, filteredManualEntries, ignoredTransactions));
   }, [allTransactions, originalData, manualEntries, ignoredTransactions, filterState]);
 
   // Re-categorize transactions when custom categories change
@@ -276,6 +244,23 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       // Immediately update originalData to ensure statistics refresh
       const analyzed = analyzeData(recategorizedTransactions, manualEntries, ignoredTransactions);
       setOriginalData(analyzed);
+      const expenseKeys = Object.keys(analyzed.expenses_by_category);
+      const incomeKeys = Object.keys(analyzed.income_by_category);
+      setFilterState(prev => ({
+        ...prev,
+        selectedExpenseCategories: mergeSelectedCategories(
+          prev.selectedExpenseCategories,
+          expenseKeys,
+          knownExpenseCategoriesRef.current
+        ),
+        selectedIncomeCategories: mergeSelectedCategories(
+          prev.selectedIncomeCategories,
+          incomeKeys,
+          knownIncomeCategoriesRef.current
+        ),
+      }));
+      knownExpenseCategoriesRef.current = rememberCategories(knownExpenseCategoriesRef.current, expenseKeys);
+      knownIncomeCategoriesRef.current = rememberCategories(knownIncomeCategoriesRef.current, incomeKeys);
     }
   }, [customCategories, manualEntries, ignoredTransactions]);
 
@@ -351,6 +336,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const resetFilters = useCallback(() => {
     if (!originalData) return;
+    knownExpenseCategoriesRef.current = Object.keys(originalData.expenses_by_category);
+    knownIncomeCategoriesRef.current = Object.keys(originalData.income_by_category);
     
     // Calculate date range from all data
     const allDates: Date[] = [];
@@ -367,8 +354,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       const maxDate = allDates[allDates.length - 1];
       
       setFilterState({
-        dateFrom: minDate.toISOString().split('T')[0],
-        dateTo: maxDate.toISOString().split('T')[0],
+        dateFrom: formatDateForInput(minDate),
+        dateTo: formatDateForInput(maxDate),
         filterExpenses: true,
         filterIncome: true,
         amountMin: null,
@@ -396,6 +383,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         data,
         originalData,
         allTransactions,
+        visibleTransactions,
         manualEntries,
         customCategories,
         ignoredTransactions,

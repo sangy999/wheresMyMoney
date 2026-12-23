@@ -1,65 +1,172 @@
+import { useEffect, useState } from 'react';
 import { AppProvider } from './context/AppContext';
 import FileUpload from './components/FileUpload';
-import Summary from './components/Summary';
 import FilterSidebar from './components/Filters/FilterSidebar';
 import MonthlyStatsPanel from './components/MonthlyStats/MonthlyStatsPanel';
 import ChartsPanel from './components/Charts/ChartsPanel';
 import LanguageSwitcher from './components/LanguageSwitcher';
 import ThemeSwitcher from './components/ThemeSwitcher';
+import SettingsPanel from './components/SettingsPanel';
+import OverviewDashboard from './components/OverviewDashboard';
+import ActivityView from './components/ActivityView';
+import FilterChips from './components/FilterChips';
 import { useApp } from './context/AppContext';
 import { t } from './utils/translations';
 import './App.css';
 
+type ViewId = 'overview' | 'activity' | 'monthly' | 'charts';
+
 function AppContent() {
   const { data, error, currentLanguage } = useApp();
+  const [view, setView] = useState<ViewId>('overview');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1100px)').matches : true
+  );
+
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 1100px)');
+    const update = () => setIsDesktop(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setFilterSheetOpen(false);
+        setSettingsOpen(false);
+        setFiltersOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  useEffect(() => {
+    if (!data) {
+      setView('overview');
+      setFilterSheetOpen(false);
+      setFiltersOpen(false);
+    }
+  }, [data]);
+
+  const closeSheets = () => {
+    setFilterSheetOpen(false);
+    setSettingsOpen(false);
+  };
+
+  const filtersVisible = isDesktop ? filtersOpen : filterSheetOpen;
+
+  const toggleFilters = () => {
+    if (isDesktop) {
+      setFiltersOpen(open => !open);
+    } else {
+      setFilterSheetOpen(open => !open);
+    }
+  };
 
   return (
-    <div className={`page-wrapper ${!data ? 'no-data-page' : ''}`}>
-      <FilterSidebar />
-      
-      <div className={`container ${!data ? 'no-data-container' : ''}`}>
-        <div className={`header-section ${!data ? 'no-data-header' : ''}`}>
-          {data ? (
-            <>
-              <div className="header-left">
-                <div className="title-upload-container">
-                  <FileUpload />
-                  <h1>{t('appTitle', currentLanguage)}</h1>
-                </div>
-              </div>
-              <div className="header-right" style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                <LanguageSwitcher />
-                <ThemeSwitcher />
-              </div>
-            </>
-          ) : (
-            <div className="header-right" style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-              <LanguageSwitcher />
-              <ThemeSwitcher />
-            </div>
-          )}
-        </div>
-        {!data && (
-          <div className="no-data-content">
+    <div className="app-shell">
+      <div className="app-chrome">
+        <header className="top-bar">
+          <div className="top-bar-brand">
             <h1>{t('appTitle', currentLanguage)}</h1>
-            <FileUpload />
+            {data && <FileUpload compact />}
           </div>
-        )}
-        
-        {error && (
-          <div id="error" className="error">
-            {t(error, currentLanguage)}
+          <div className="top-bar-actions">
+            <LanguageSwitcher />
+            <ThemeSwitcher />
+            <button
+              type="button"
+              className="ghost-btn"
+              onClick={() => setSettingsOpen(true)}
+            >
+              {t('settings', currentLanguage)}
+            </button>
           </div>
-        )}
-        
+        </header>
+
         {data && (
-          <div id="results">
-            <Summary />
-            <MonthlyStatsPanel />
-            <ChartsPanel />
-          </div>
+          <>
+            <div className="view-bar">
+              <nav className="view-tabs" aria-label={t('overview', currentLanguage)}>
+                <button
+                  type="button"
+                  className={`tab-btn ${view === 'overview' ? 'active' : ''}`}
+                  onClick={() => setView('overview')}
+                >
+                  {t('overview', currentLanguage)}
+                </button>
+                <button
+                  type="button"
+                  className={`tab-btn ${view === 'activity' ? 'active' : ''}`}
+                  onClick={() => setView('activity')}
+                >
+                  {t('activity', currentLanguage)}
+                </button>
+                <button
+                  type="button"
+                  className={`tab-btn ${view === 'monthly' ? 'active' : ''}`}
+                  onClick={() => setView('monthly')}
+                >
+                  {t('monthly', currentLanguage)}
+                </button>
+                <button
+                  type="button"
+                  className={`tab-btn ${view === 'charts' ? 'active' : ''}`}
+                  onClick={() => setView('charts')}
+                >
+                  {t('charts', currentLanguage)}
+                </button>
+              </nav>
+            </div>
+            <FilterChips filtersOpen={filtersVisible} onToggleFilters={toggleFilters} />
+          </>
         )}
       </div>
+
+      <div className="app-body">
+        {data && isDesktop && filtersOpen && (
+          <FilterSidebar />
+        )}
+
+        <main className="main-panel">
+          {!data && (
+            <div className="empty-state">
+              <p>{t('emptyHint', currentLanguage)}</p>
+              <FileUpload />
+              <p className="empty-hint">{t('csvHint', currentLanguage)}</p>
+            </div>
+          )}
+
+          {error && (
+            <div id="error" className="error">
+              {t(error, currentLanguage)}
+            </div>
+          )}
+
+          {data && view === 'overview' && (
+            <OverviewDashboard onShowActivity={() => setView('activity')} />
+          )}
+          {data && view === 'activity' && <ActivityView />}
+          {data && view === 'monthly' && <MonthlyStatsPanel />}
+          {data && view === 'charts' && <ChartsPanel mode="full" />}
+        </main>
+      </div>
+
+      {(filterSheetOpen || settingsOpen) && (
+        <div className="overlay" onClick={closeSheets} />
+      )}
+
+      {data && !isDesktop && filterSheetOpen && (
+        <FilterSidebar variant="sheet" onClose={() => setFilterSheetOpen(false)} />
+      )}
+
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
     </div>
   );
 }
@@ -73,4 +180,3 @@ function App() {
 }
 
 export default App;
-

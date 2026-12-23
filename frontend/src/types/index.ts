@@ -78,7 +78,7 @@ export interface FilterState {
 }
 
 export type Language = 'en' | 'lt';
-export type Theme = 'light' | 'dark' | 'blue' | 'green' | 'purple' | 'orange';
+export type Theme = 'light' | 'dark';
 
 export interface Translations {
   [key: string]: string | string[] | Record<string, string>;

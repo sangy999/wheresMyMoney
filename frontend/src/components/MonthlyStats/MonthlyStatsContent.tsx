@@ -10,6 +10,7 @@ export default function MonthlyStatsContent() {
   if (!data) return null;
 
   const months = Object.keys(data.monthly_stats).sort();
+  const maxExpenses = Math.max(...months.map(month => data.monthly_stats[month].expenses), 1);
 
   const formatMonthName = (monthStr: string) => {
     const [year, month] = monthStr.split('-');
@@ -29,17 +30,26 @@ export default function MonthlyStatsContent() {
       <div className="monthly-stats-grid">
         {months.map((month) => {
           const stats = data.monthly_stats[month];
-          return <MonthCard key={month} month={month} stats={stats} formatMonthName={formatMonthName} />;
+          return (
+            <MonthCard
+              key={month}
+              month={month}
+              stats={stats}
+              formatMonthName={formatMonthName}
+              maxExpenses={maxExpenses}
+            />
+          );
         })}
       </div>
     </div>
   );
 }
 
-function MonthCard({ month, stats, formatMonthName }: { month: string; stats: any; formatMonthName: (m: string) => string }) {
+function MonthCard({ month, stats, formatMonthName, maxExpenses }: { month: string; stats: any; formatMonthName: (m: string) => string; maxExpenses: number }) {
   const [isOpen, setIsOpen] = useState(false);
   const { currentLanguage } = useApp();
   const netBalanceClass = stats.netBalance >= 0 ? 'positive' : 'negative';
+  const spendWidth = `${Math.max((stats.expenses / maxExpenses) * 100, 4)}%`;
 
   const expenseCategories = sortCategoriesByOrder(
     Object.entries(stats.expenseCategories || {}),
@@ -55,7 +65,12 @@ function MonthCard({ month, stats, formatMonthName }: { month: string; stats: an
   return (
     <div className="month-card">
       <div className="month-header" onClick={() => setIsOpen(!isOpen)}>
-        {formatMonthName(month)}
+        <div className="month-header-copy">
+          <span>{formatMonthName(month)}</span>
+          <div className="spend-bar-track">
+            <div className="spend-bar-fill" style={{ width: spendWidth }} />
+          </div>
+        </div>
         <span className="expand-icon">{isOpen ? '▲' : '▼'}</span>
       </div>
       <div className="month-stats-container">

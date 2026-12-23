@@ -3,28 +3,85 @@ import { useApp } from '../../context/AppContext';
 import { t, translateCategory } from '../../utils/translations';
 import Chart from 'chart.js/auto';
 
-export default function ChartsPanel() {
+function cssVar(name: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+function useChartColors() {
+  const { currentTheme } = useApp();
+  const [colors, setColors] = useState(() => readChartColors());
+
+  useEffect(() => {
+    setColors(readChartColors());
+  }, [currentTheme]);
+
+  return colors;
+}
+
+function readChartColors() {
+  return {
+    pie: [
+      cssVar('--chart-1'),
+      cssVar('--chart-2'),
+      cssVar('--chart-3'),
+      cssVar('--chart-4'),
+      cssVar('--chart-5'),
+      cssVar('--chart-6'),
+      cssVar('--chart-7'),
+      cssVar('--chart-8'),
+    ],
+    expense: cssVar('--error'),
+    expenseFill: cssVar('--error-bg'),
+    income: cssVar('--success'),
+    accent: cssVar('--accent-primary'),
+    savings: cssVar('--chart-3'),
+    flow: cssVar('--chart-5'),
+    text: cssVar('--text-secondary'),
+    grid: cssVar('--border-color'),
+  };
+}
+
+function axisStyle(colors: ReturnType<typeof readChartColors>) {
+  return {
+    ticks: { color: colors.text },
+    grid: { color: colors.grid },
+  };
+}
+
+function useNarrowScreen() {
+  const [narrow, setNarrow] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 640 : false
+  );
+
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 639px)');
+    const update = () => setNarrow(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+
+  return narrow;
+}
+
+export default function ChartsPanel({ mode = 'full' }: { mode?: 'overview' | 'full' }) {
   const { data, currentLanguage } = useApp();
-  const [isOpen, setIsOpen] = useState(false);
 
   if (!data) return null;
 
   return (
     <div className="charts-panel">
-      <div className="charts-header" onClick={() => setIsOpen(!isOpen)}>
-        <h2>📈 {t('chartsGraphs', currentLanguage)}</h2>
-        <span className="charts-toggle-icon">{isOpen ? '▲' : '▼'}</span>
-      </div>
-      {isOpen && (
-        <div className="charts-content">
-          <ChartsContent />
-        </div>
+      {mode === 'full' && (
+        <h2 className="section-title">{t('chartsGraphs', currentLanguage)}</h2>
       )}
+      <div className="charts-content">
+        <ChartsContent mode={mode} />
+      </div>
     </div>
   );
 }
 
-function ChartsContent() {
+function ChartsContent({ mode }: { mode: 'overview' | 'full' }) {
   const { data } = useApp();
 
   if (!data) return null;
@@ -33,9 +90,13 @@ function ChartsContent() {
     <div className="charts">
       <ExpenseChart />
       <TrendChart />
-      <MerchantChart />
-      <SavingsRateChart />
-      <CumulativeCashFlowChart />
+      {mode === 'full' && (
+        <>
+          <MerchantChart />
+          <SavingsRateChart />
+          <CumulativeCashFlowChart />
+        </>
+      )}
     </div>
   );
 }
@@ -44,6 +105,8 @@ function ExpenseChart() {
   const { data, currentLanguage } = useApp();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const chartRef = useRef<Chart | null>(null);
+  const narrow = useNarrowScreen();
+  const colors = useChartColors();
 
   useEffect(() => {
     if (!canvasRef.current || !data) return;
@@ -61,17 +124,14 @@ function ExpenseChart() {
         labels,
         datasets: [{
           data: values,
-          backgroundColor: [
-            '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0',
-            '#9966FF', '#FF9F40', '#FF6384', '#C9CBCF',
-            '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0'
-          ]
+          backgroundColor: values.map((_, index) => colors.pie[index % colors.pie.length])
         }]
       },
       options: {
         responsive: true,
+        maintainAspectRatio: true,
         plugins: {
-          legend: { position: 'right' },
+          legend: { position: narrow ? 'bottom' : 'right', labels: { color: colors.text } },
           tooltip: {
             callbacks: {
               label: (context) => {
@@ -92,7 +152,7 @@ function ExpenseChart() {
         chartRef.current.destroy();
       }
     };
-  }, [data, currentLanguage]);
+  }, [data, currentLanguage, narrow, colors]);
 
   return (
     <div className="chart-container">
@@ -106,6 +166,7 @@ function TrendChart() {
   const { data, currentLanguage } = useApp();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const chartRef = useRef<Chart | null>(null);
+  const colors = useChartColors();
 
   useEffect(() => {
     if (!canvasRef.current || !data) return;
@@ -126,23 +187,24 @@ function TrendChart() {
         datasets: [{
           label: t('expenses', currentLanguage),
           data: months.map(m => data.monthly_trends.expenses[m] || 0),
-          borderColor: '#FF6384',
-          backgroundColor: 'rgba(255, 99, 132, 0.1)',
+          borderColor: colors.expense,
+          backgroundColor: `${colors.expense}22`,
           tension: 0.4,
           fill: true
         }, {
           label: t('income', currentLanguage),
           data: months.map(m => data.monthly_trends.income[m] || 0),
-          borderColor: '#36A2EB',
-          backgroundColor: 'rgba(54, 162, 235, 0.1)',
+          borderColor: colors.income,
+          backgroundColor: `${colors.income}22`,
           tension: 0.4,
           fill: true
         }]
       },
       options: {
         responsive: true,
+        maintainAspectRatio: true,
         plugins: {
-          legend: { position: 'top' },
+          legend: { position: 'top', labels: { color: colors.text } },
           tooltip: {
             callbacks: {
               label: (context) => {
@@ -153,11 +215,14 @@ function TrendChart() {
           }
         },
         scales: {
+          x: axisStyle(colors),
           y: {
             beginAtZero: true,
             ticks: {
+              color: colors.text,
               callback: (value) => '€' + Number(value).toFixed(0)
-            }
+            },
+            grid: { color: colors.grid }
           }
         }
       }
@@ -168,7 +233,7 @@ function TrendChart() {
         chartRef.current.destroy();
       }
     };
-  }, [data, currentLanguage]);
+  }, [data, currentLanguage, colors]);
 
   return (
     <div className="chart-container">
@@ -182,6 +247,7 @@ function MerchantChart() {
   const { data, currentLanguage } = useApp();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const chartRef = useRef<Chart | null>(null);
+  const colors = useChartColors();
 
   useEffect(() => {
     if (!canvasRef.current || !data) return;
@@ -200,11 +266,12 @@ function MerchantChart() {
         datasets: [{
           label: t('amountSpent', currentLanguage),
           data: values,
-          backgroundColor: '#36A2EB'
+          backgroundColor: colors.accent
         }]
       },
       options: {
         responsive: true,
+        maintainAspectRatio: true,
         plugins: {
           legend: { display: false },
           tooltip: {
@@ -214,11 +281,14 @@ function MerchantChart() {
           }
         },
         scales: {
+          x: axisStyle(colors),
           y: {
             beginAtZero: true,
             ticks: {
+              color: colors.text,
               callback: (value) => '€' + Number(value).toFixed(0)
-            }
+            },
+            grid: { color: colors.grid }
           }
         }
       }
@@ -229,7 +299,7 @@ function MerchantChart() {
         chartRef.current.destroy();
       }
     };
-  }, [data, currentLanguage]);
+  }, [data, currentLanguage, colors]);
 
   return (
     <div className="chart-container">
@@ -243,6 +313,7 @@ function SavingsRateChart() {
   const { data, currentLanguage } = useApp();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const chartRef = useRef<Chart | null>(null);
+  const colors = useChartColors();
 
   useEffect(() => {
     if (!canvasRef.current || !data) return;
@@ -259,7 +330,7 @@ function SavingsRateChart() {
       const stats = data.monthly_stats[month];
       const netBalance = stats.income - stats.expenses;
       netBalances.push(netBalance);
-      
+
       if (stats.income === 0) {
         savingsRates.push(null);
       } else {
@@ -274,8 +345,8 @@ function SavingsRateChart() {
         datasets: [{
           label: t('savingsRate', currentLanguage),
           data: savingsRates,
-          borderColor: '#4BC0C0',
-          backgroundColor: 'rgba(75, 192, 192, 0.1)',
+          borderColor: colors.savings,
+          backgroundColor: `${colors.savings}22`,
           tension: 0.4,
           fill: true,
           pointRadius: 5,
@@ -284,17 +355,18 @@ function SavingsRateChart() {
       },
       options: {
         responsive: true,
+        maintainAspectRatio: true,
         plugins: {
-          legend: { position: 'top' },
+          legend: { position: 'top', labels: { color: colors.text } },
           tooltip: {
             callbacks: {
               label: (context) => {
                 const index = context.dataIndex;
                 const value = context.parsed.y;
                 const netBalance = netBalances[index];
-                
+
                 if (value === null) return t('noIncomeData', currentLanguage);
-                
+
                 const sign = netBalance >= 0 ? '+' : '';
                 return [
                   `${t('savingsRate', currentLanguage)}: ${value.toFixed(1)}%`,
@@ -305,14 +377,18 @@ function SavingsRateChart() {
           }
         },
         scales: {
+          x: axisStyle(colors),
           y: {
             beginAtZero: false,
             ticks: {
+              color: colors.text,
               callback: (value) => Number(value).toFixed(0) + '%'
             },
+            grid: { color: colors.grid },
             title: {
               display: true,
-              text: t('savingsRate', currentLanguage)
+              text: t('savingsRate', currentLanguage),
+              color: colors.text
             }
           }
         }
@@ -324,7 +400,7 @@ function SavingsRateChart() {
         chartRef.current.destroy();
       }
     };
-  }, [data, currentLanguage]);
+  }, [data, currentLanguage, colors]);
 
   return (
     <div className="chart-container">
@@ -338,6 +414,7 @@ function CumulativeCashFlowChart() {
   const { data, currentLanguage } = useApp();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const chartRef = useRef<Chart | null>(null);
+  const colors = useChartColors();
 
   useEffect(() => {
     if (!canvasRef.current || !data) return;
@@ -356,7 +433,7 @@ function CumulativeCashFlowChart() {
       const monthlyNetBalance = stats.income - stats.expenses;
       cumulativeTotal += monthlyNetBalance;
       cumulativeFlow.push(cumulativeTotal);
-      
+
       if (index === 0) {
         monthlyDifferences.push(monthlyNetBalance);
       } else {
@@ -371,8 +448,8 @@ function CumulativeCashFlowChart() {
         datasets: [{
           label: t('cumulativeCashFlowLabel', currentLanguage),
           data: cumulativeFlow,
-          borderColor: '#9966FF',
-          backgroundColor: 'rgba(153, 102, 255, 0.1)',
+          borderColor: colors.flow,
+          backgroundColor: `${colors.flow}22`,
           tension: 0.4,
           fill: true,
           pointRadius: 4,
@@ -381,18 +458,19 @@ function CumulativeCashFlowChart() {
       },
       options: {
         responsive: true,
+        maintainAspectRatio: true,
         plugins: {
-          legend: { position: 'top' },
+          legend: { position: 'top', labels: { color: colors.text } },
           tooltip: {
             callbacks: {
               label: (context) => {
                 const index = context.dataIndex;
                 const cumulativeValue = context.parsed.y ?? 0;
                 const monthlyDiff = monthlyDifferences[index];
-                
+
                 const cumulativeSign = cumulativeValue >= 0 ? '+' : '';
                 const diffSign = monthlyDiff >= 0 ? '+' : '';
-                
+
                 return [
                   `${t('cumulative', currentLanguage)}: ${cumulativeSign}€${cumulativeValue.toFixed(2)}`,
                   `${t('monthlyChange', currentLanguage)}: ${diffSign}€${monthlyDiff.toFixed(2)}`
@@ -402,14 +480,18 @@ function CumulativeCashFlowChart() {
           }
         },
         scales: {
+          x: axisStyle(colors),
           y: {
             beginAtZero: false,
             ticks: {
+              color: colors.text,
               callback: (value) => '€' + Number(value).toFixed(0)
             },
+            grid: { color: colors.grid },
             title: {
               display: true,
-              text: `${t('cumulativeCashFlowLabel', currentLanguage)} (€)`
+              text: `${t('cumulativeCashFlowLabel', currentLanguage)} (€)`,
+              color: colors.text
             }
           }
         }
@@ -421,7 +503,7 @@ function CumulativeCashFlowChart() {
         chartRef.current.destroy();
       }
     };
-  }, [data, currentLanguage]);
+  }, [data, currentLanguage, colors]);
 
   return (
     <div className="chart-container">
@@ -430,4 +512,3 @@ function CumulativeCashFlowChart() {
     </div>
   );
 }
-

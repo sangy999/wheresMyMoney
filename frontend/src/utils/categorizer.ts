@@ -20,12 +20,9 @@ export function categorizeTransaction(
   }
   
   // Income categories
-  if (text.includes('ATLYGINIMAS') || text.includes('DARBO UZMOKESTIS') || 
-      text.includes('SALARY') || (text.includes('TRANSFER') && text.includes('UNIPARK'))) {
-    if (text.includes('UNIPARK') || text.includes('DATA TROOPS')) {
-      return 'Salary';
-    }
-    return 'Other Income';
+  if (text.includes('ATLYGINIMAS') || text.includes('DARBO UZMOKESTIS') ||
+      text.includes('SALARY')) {
+    return 'Salary';
   }
   
   // Expense categories

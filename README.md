@@ -41,7 +41,7 @@ A modern web application built with React and TypeScript to analyze bank stateme
    ```
 
 4. **Open your browser:**
-   - The app will be available at `http://localhost:5173` (or the port shown in terminal)
+   - The app will be available at `http://localhost:5174` (or the port shown in terminal)
    - Upload your CSV file and click "Analyze"
 
 ### Building for Production
