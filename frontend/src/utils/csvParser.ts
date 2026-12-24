@@ -1,3 +1,4 @@
+import Papa from 'papaparse';
 import { Transaction, CustomCategory } from '../types';
 import { categorizeTransaction } from './categorizer';
 import { applyDetectedSubscriptions } from './subscriptions';
@@ -49,6 +50,198 @@ function revolutBeneficiary(description: string): string {
 
 function parseAmount(value: string): number {
   return parseFloat((value || '0').replace(',', '.'));
+}
+
+const MONTH_INDEX: Record<string, number> = {
+  JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5,
+  JUL: 6, AUG: 7, SEP: 8, OCT: 9, NOV: 10, DEC: 11,
+};
+
+function parseStatementDate(value: string): { date: Date; dateStr: string } | null {
+  const trimmed = value.trim();
+  const iso = trimmed.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (iso) {
+    const date = parseDate(iso[1]);
+    return isNaN(date.getTime()) ? null : { date, dateStr: iso[1] };
+  }
+
+  const named = trimmed.match(/^([A-Za-z]{3})\s+(\d{1,2}),\s+(\d{4})$/);
+  if (!named) return null;
+
+  const month = MONTH_INDEX[named[1].toUpperCase()];
+  if (month === undefined) return null;
+
+  const day = parseInt(named[2], 10);
+  const year = parseInt(named[3], 10);
+  const date = new Date(year, month, day);
+  if (isNaN(date.getTime()) || date.getMonth() !== month || date.getDate() !== day) {
+    return null;
+  }
+
+  const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  return { date, dateStr };
+}
+
+function parseMoney(value: string): number {
+  const trimmed = (value || '').trim();
+  if (!trimmed) return 0;
+
+  const negative = trimmed.includes('-') || /^\(.*\)$/.test(trimmed);
+  const digits = trimmed.replace(/[^\d.,]/g, '');
+  if (!digits) return NaN;
+
+  let normalized = digits;
+  if (digits.includes(',') && digits.includes('.')) {
+    normalized = digits.replace(/,/g, '');
+  } else if (digits.includes(',')) {
+    normalized = digits.replace(',', '.');
+  }
+
+  const amount = parseFloat(normalized);
+  if (isNaN(amount)) return NaN;
+  return negative ? -Math.abs(amount) : amount;
+}
+
+function cell(row: string[], index: number): string {
+  return index >= 0 && index < row.length ? (row[index] ?? '').trim() : '';
+}
+
+function firstHeaderIndex(row: string[], name: string): number {
+  return row.findIndex(value => value.trim() === name);
+}
+
+function isCurrentAccountHeader(row: string[]): boolean {
+  return cell(row, 0) === 'Date'
+    && row.some(value => value.trim() === 'Description')
+    && row.some(value => value.trim() === 'Money in/out');
+}
+
+function isSectionEnd(firstCell: string): boolean {
+  return firstCell === '---------'
+    || firstCell === 'Investment Services Transaction Statements'
+    || firstCell === 'Crypto Transaction Statements'
+    || firstCell === 'Current Accounts Summaries';
+}
+
+export function isRevolutConsolidatedStatement(text: string): boolean {
+  return text.includes('Current Accounts Transaction Statements')
+    && text.includes('Money in/out')
+    && text.includes('Current Accounts Summaries');
+}
+
+function parseConsolidatedAccountRow(
+  row: string[],
+  columns: { date: number; description: number; amount: number; fees: number },
+  customCategories: CustomCategory[]
+): Transaction[] {
+  const parsedDate = parseStatementDate(cell(row, columns.date));
+  const signedAmount = parseMoney(cell(row, columns.amount));
+  const fee = Math.abs(parseMoney(cell(row, columns.fees) || '0'));
+  const description = cell(row, columns.description);
+
+  if (!parsedDate || isNaN(signedAmount) || isNaN(fee)) {
+    return [];
+  }
+
+  const transactions: Transaction[] = [];
+  const beneficiary = revolutBeneficiary(description);
+
+  if (signedAmount !== 0) {
+    const type: 'D' | 'K' = signedAmount < 0 ? 'D' : 'K';
+    transactions.push({
+      date: parsedDate.date,
+      dateStr: parsedDate.dateStr,
+      amount: Math.abs(signedAmount),
+      beneficiary,
+      details: description,
+      type,
+      category: categorizeTransaction(beneficiary, description, customCategories, type),
+      isManual: false
+    });
+  }
+
+  if (fee > 0) {
+    transactions.push({
+      date: parsedDate.date,
+      dateStr: parsedDate.dateStr,
+      amount: fee,
+      beneficiary: '',
+      details: 'Revolut fee',
+      type: 'D',
+      category: 'Fees',
+      isManual: false
+    });
+  }
+
+  return transactions;
+}
+
+export function parseRevolutConsolidatedStatement(
+  text: string,
+  customCategories: CustomCategory[] = []
+): Transaction[] {
+  const parsed = Papa.parse<string[]>(text, {
+    header: false,
+    skipEmptyLines: false,
+  });
+
+  const transactions: Transaction[] = [];
+  let inCurrentAccounts = false;
+  let columns: { date: number; description: number; amount: number; fees: number } | null = null;
+
+  for (const rawRow of parsed.data) {
+    const row = rawRow.map(value => (value ?? '').replace(/^\uFEFF/, '').trim());
+    const firstCell = cell(row, 0);
+
+    if (firstCell === 'Current Accounts Transaction Statements') {
+      inCurrentAccounts = true;
+      columns = null;
+      continue;
+    }
+
+    if (!inCurrentAccounts) continue;
+
+    if (isSectionEnd(firstCell) && firstCell !== '---------') {
+      break;
+    }
+
+    if (firstCell === '---------' || firstCell === 'Total' || firstCell.startsWith('Personal Account')) {
+      columns = null;
+      continue;
+    }
+
+    if (isCurrentAccountHeader(row)) {
+      columns = {
+        date: firstHeaderIndex(row, 'Date'),
+        description: firstHeaderIndex(row, 'Description'),
+        amount: firstHeaderIndex(row, 'Money in/out'),
+        fees: firstHeaderIndex(row, 'Fees'),
+      };
+      continue;
+    }
+
+    if (!columns) continue;
+    transactions.push(...parseConsolidatedAccountRow(row, columns, customCategories));
+  }
+
+  return transactions;
+}
+
+export function parseCsvText(text: string, customCategories: CustomCategory[] = []): Transaction[] {
+  if (isRevolutConsolidatedStatement(text)) {
+    return parseRevolutConsolidatedStatement(text, customCategories);
+  }
+
+  const results = Papa.parse<Record<string, string>>(text, {
+    header: true,
+    skipEmptyLines: true,
+  });
+
+  const transactions: Transaction[] = [];
+  for (const row of results.data) {
+    transactions.push(...parseCSVRows(row, customCategories));
+  }
+  return transactions;
 }
 
 export function formatMonth(date: Date): string {

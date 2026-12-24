@@ -54,7 +54,7 @@ The production build will be in the `frontend/dist/` directory.
 
 ## 📋 CSV Format
 
-The application accepts Swedbank and Revolut CSV statements.
+The application accepts Swedbank, Revolut account, and Revolut consolidated CSV statements.
 
 ### Swedbank
 
@@ -81,7 +81,19 @@ Revolut account statements use these columns:
 - Only `COMPLETED` rows are imported
 - A non-zero `Fee` is imported as a separate Fees transaction
 - Dates may include a time; the app keeps the calendar date
-- When a Swedbank CSV is loaded with a Revolut CSV, outgoing open-banking top-ups are mapped to matching `Open banking deposit` rows and treated as own-account transfers
+- When a Swedbank CSV is loaded with a Revolut CSV, outgoing open-banking top-ups are mapped to matching `Open banking deposit` or `Open banking top-up` rows and treated as own-account transfers
+
+### Revolut consolidated statement
+
+Revolut consolidated statements (`consolidated-statement-v2_*.csv`) contain summary blocks plus per-account tables. The app imports **Current Accounts Transaction Statements** only:
+
+`Date, Description, Category, Money in/out, Balance, Tax withheld, Other taxes, Fees`
+
+- Dates look like `Oct 16, 2026`
+- `Money in/out` is signed and may include a currency symbol
+- Multi-currency accounts use the first `Money in/out` column, which is the EUR amount
+- A non-zero `Fees` value is imported as a separate Fees transaction
+- Summary, investment, and crypto sections are skipped, because cash moved to those accounts is already on the current-account rows
 
 ## 📊 Categories
 
@@ -243,9 +255,9 @@ budgetThing/
 
 ## 🐛 Troubleshooting
 
-- **File upload fails**: Check that your CSV file matches the Swedbank format (Date, Beneficiary, Details, Amount, D/K) or the Revolut format (Type, Started Date, Completed Date, Description, Amount, Fee, State)
+- **File upload fails**: Check that your CSV file matches the Swedbank format (Date, Beneficiary, Details, Amount, D/K), the Revolut account format (Type, Started Date, Completed Date, Description, Amount, Fee, State), or a Revolut consolidated statement
 - **Charts not showing**: Open browser console (F12) to check for JavaScript errors
-- **CSV parsing errors**: Ensure your CSV has the required columns. Swedbank dates use YYYY-MM-DD. Revolut dates may include a time after the date.
+- **CSV parsing errors**: Ensure your CSV has the required columns. Swedbank dates use YYYY-MM-DD. Revolut account dates may include a time after the date. Revolut consolidated dates look like `Oct 16, 2026`.
 - **Build errors**: Run `npm install` to ensure all dependencies are installed
 - **Port already in use**: Vite will automatically try the next available port
 

@@ -19,7 +19,11 @@ export function isOpenBankingTopUp(transaction: Transaction): boolean {
 }
 
 export function isOpenBankingDeposit(transaction: Transaction): boolean {
-  return transaction.type === 'K' && transactionText(transaction).includes('OPEN BANKING DEPOSIT');
+  if (transaction.type !== 'K') return false;
+  const text = transactionText(transaction);
+  return text.includes('OPEN BANKING DEPOSIT')
+    || text.includes('OPEN BANKING TOP-UP')
+    || text.includes('OPEN BANKING TOP UP');
 }
 
 function amountsMatch(left: Transaction, right: Transaction): boolean {

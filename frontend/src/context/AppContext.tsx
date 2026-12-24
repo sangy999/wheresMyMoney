@@ -1,12 +1,11 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode, useRef } from 'react';
 import { AnalyzedData, ManualEntry, FilterState, Language, Theme, Transaction, CustomCategory, CsvSource } from '../types';
 import { analyzeData, getManualEntriesAsTransactions } from '../utils/analyzer';
-import { parseCSVRows, generateTransactionId, recategorizeTransactions, formatDateForInput, parseDate } from '../utils/csvParser';
+import { parseCsvText, generateTransactionId, recategorizeTransactions, formatDateForInput, parseDate } from '../utils/csvParser';
 import { collapseCrossFileDuplicates } from '../utils/duplicates';
 import { applyInternalTransferPairs } from '../utils/transferPairs';
 import { resolveTheme } from '../utils/theme';
 import { matchesManualEntry, matchesTransaction } from '../utils/filters';
-import Papa from 'papaparse';
 
 interface AppContextType {
   // State
@@ -66,26 +65,7 @@ function rememberCategories(previouslyKnown: string[], available: string[]): str
 }
 
 function parseCsvFile(file: File, customCategories: CustomCategory[]): Promise<Transaction[]> {
-  return new Promise((resolve, reject) => {
-    Papa.parse(file, {
-      header: true,
-      skipEmptyLines: true,
-      complete: (results) => {
-        try {
-          const transactions: Transaction[] = [];
-          for (const row of results.data as Record<string, string>[]) {
-            transactions.push(...parseCSVRows(row, customCategories));
-          }
-          resolve(transactions);
-        } catch (err) {
-          reject(err);
-        }
-      },
-      error: (err) => {
-        reject(err);
-      }
-    });
-  });
+  return file.text().then(text => parseCsvText(text, customCategories));
 }
 
 function collectDates(transactions: Transaction[], manualEntries: ManualEntry[]): Date[] {
