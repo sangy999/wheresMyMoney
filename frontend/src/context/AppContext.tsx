@@ -1,8 +1,9 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode, useRef } from 'react';
 import { AnalyzedData, ManualEntry, FilterState, Language, Theme, Transaction, CustomCategory, CsvSource } from '../types';
 import { analyzeData, getManualEntriesAsTransactions } from '../utils/analyzer';
-import { parseCSVRow, generateTransactionId, recategorizeTransactions, formatDateForInput, parseDate } from '../utils/csvParser';
+import { parseCSVRows, generateTransactionId, recategorizeTransactions, formatDateForInput, parseDate } from '../utils/csvParser';
 import { collapseCrossFileDuplicates } from '../utils/duplicates';
+import { applyInternalTransferPairs } from '../utils/transferPairs';
 import { resolveTheme } from '../utils/theme';
 import { matchesManualEntry, matchesTransaction } from '../utils/filters';
 import Papa from 'papaparse';
@@ -73,10 +74,7 @@ function parseCsvFile(file: File, customCategories: CustomCategory[]): Promise<T
         try {
           const transactions: Transaction[] = [];
           for (const row of results.data as Record<string, string>[]) {
-            const transaction = parseCSVRow(row, customCategories);
-            if (transaction) {
-              transactions.push(transaction);
-            }
+            transactions.push(...parseCSVRows(row, customCategories));
           }
           resolve(transactions);
         } catch (err) {
@@ -208,7 +206,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     sourcesRef.current = nextSources;
     setSources(nextSources);
 
-    const recategorizedTransactions = recategorizeTransactions(transactions, customCategories);
+    const recategorizedTransactions = applyInternalTransferPairs(
+      recategorizeTransactions(transactions, customCategories)
+    );
     setAllTransactions(recategorizedTransactions);
 
     const collapsed = collapseCrossFileDuplicates(
@@ -381,7 +381,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   useEffect(() => {
     if (rawTransactionsRef.current && rawTransactionsRef.current.length > 0) {
       // Re-categorize transactions when custom categories change
-      const recategorizedTransactions = recategorizeTransactions(rawTransactionsRef.current, customCategories);
+      const recategorizedTransactions = applyInternalTransferPairs(
+        recategorizeTransactions(rawTransactionsRef.current, customCategories)
+      );
       setAllTransactions(recategorizedTransactions);
       // Immediately update originalData to ensure statistics refresh
       const collapsed = collapseCrossFileDuplicates(

@@ -54,7 +54,9 @@ The production build will be in the `frontend/dist/` directory.
 
 ## 📋 CSV Format
 
-The application expects a CSV file with the following columns:
+The application accepts Swedbank and Revolut CSV statements.
+
+### Swedbank
 
 - `Date`: Transaction date (YYYY-MM-DD format)
 - `Beneficiary`: Merchant/beneficiary name
@@ -62,14 +64,24 @@ The application expects a CSV file with the following columns:
 - `Amount`: Transaction amount (positive number)
 - `D/K`: Transaction type (D = Debit/Expense, K = Credit/Income)
 
-### Example CSV:
-
 ```csv
 Date,Beneficiary,Details,Amount,D/K
 2024-01-15,GROCERY STORE,Weekly shopping,45.50,D
 2024-01-20,EMPLOYER,Salary,2500.00,K
 2024-01-22,GAS STATION,Fuel,60.00,D
 ```
+
+### Revolut
+
+Revolut account statements use these columns:
+
+`Type, Product, Started Date, Completed Date, Description, Amount, Fee, Currency, State, Balance`
+
+- Amount is signed: negative values are expenses, positive values are income
+- Only `COMPLETED` rows are imported
+- A non-zero `Fee` is imported as a separate Fees transaction
+- Dates may include a time; the app keeps the calendar date
+- When a Swedbank CSV is loaded with a Revolut CSV, outgoing open-banking top-ups are mapped to matching `Open banking deposit` rows and treated as own-account transfers
 
 ## 📊 Categories
 
@@ -231,9 +243,9 @@ budgetThing/
 
 ## 🐛 Troubleshooting
 
-- **File upload fails**: Check that your CSV file matches the expected format (Date, Beneficiary, Details, Amount, D/K columns)
+- **File upload fails**: Check that your CSV file matches the Swedbank format (Date, Beneficiary, Details, Amount, D/K) or the Revolut format (Type, Started Date, Completed Date, Description, Amount, Fee, State)
 - **Charts not showing**: Open browser console (F12) to check for JavaScript errors
-- **CSV parsing errors**: Ensure your CSV has the required columns and proper date format (YYYY-MM-DD)
+- **CSV parsing errors**: Ensure your CSV has the required columns. Swedbank dates use YYYY-MM-DD. Revolut dates may include a time after the date.
 - **Build errors**: Run `npm install` to ensure all dependencies are installed
 - **Port already in use**: Vite will automatically try the next available port
 

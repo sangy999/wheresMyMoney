@@ -12,11 +12,43 @@ export function getColumnValue(row: Record<string, string>, columnMappings: stri
 }
 
 export function parseDate(dateStr: string): Date {
-  const parts = dateStr.split('-');
+  const datePart = dateStr.trim().slice(0, 10);
+  const parts = datePart.split('-');
   if (parts.length === 3) {
     return new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
   }
   return new Date(dateStr);
+}
+
+function normalizeRow(row: Record<string, string>): Record<string, string> {
+  const normalized: Record<string, string> = {};
+  for (const [key, value] of Object.entries(row)) {
+    normalized[key.replace(/^\uFEFF/, '').trim()] = value;
+  }
+  return normalized;
+}
+
+function toDateOnly(value: string): string {
+  const trimmed = value.trim();
+  const match = trimmed.match(/^(\d{4}-\d{2}-\d{2})/);
+  return match ? match[1] : trimmed;
+}
+
+function isRevolutRow(row: Record<string, string>): boolean {
+  return ('Started Date' in row || 'Completed Date' in row)
+    && 'Description' in row
+    && 'Amount' in row;
+}
+
+function revolutBeneficiary(description: string): string {
+  const trimmed = description.trim();
+  const namedParty = trimmed.match(/^(?:Transfer|Payment)\s+(?:to|from)\s+(.+)$/i)
+    || trimmed.match(/^(?:To|From)\s+(.+)$/i);
+  return namedParty ? namedParty[1].trim() : trimmed;
+}
+
+function parseAmount(value: string): number {
+  return parseFloat((value || '0').replace(',', '.'));
 }
 
 export function formatMonth(date: Date): string {
@@ -32,9 +64,67 @@ export function formatDateForInput(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+function parseRevolutRows(row: Record<string, string>, customCategories: CustomCategory[]): Transaction[] {
+  const state = getColumnValue(row, ['State']).trim().toUpperCase();
+  if (state && state !== 'COMPLETED') {
+    return [];
+  }
+
+  const rawDate = getColumnValue(row, ['Completed Date', 'Started Date']);
+  const dateStr = toDateOnly(rawDate);
+  const date = parseDate(dateStr);
+  const signedAmount = parseAmount(getColumnValue(row, ['Amount']));
+  const fee = Math.abs(parseAmount(getColumnValue(row, ['Fee']) || '0'));
+  const description = getColumnValue(row, ['Description']).trim();
+  const revolutType = getColumnValue(row, ['Type']).trim();
+
+  if (isNaN(date.getTime()) || isNaN(signedAmount) || isNaN(fee)) {
+    return [];
+  }
+
+  const transactions: Transaction[] = [];
+  const beneficiary = revolutBeneficiary(description);
+  const details = description || revolutType;
+
+  if (signedAmount !== 0) {
+    const type: 'D' | 'K' = signedAmount < 0 ? 'D' : 'K';
+    const amount = Math.abs(signedAmount);
+    transactions.push({
+      date,
+      dateStr,
+      amount,
+      beneficiary,
+      details,
+      type,
+      category: categorizeTransaction(beneficiary, details, customCategories, type),
+      isManual: false
+    });
+  }
+
+  if (fee > 0) {
+    transactions.push({
+      date,
+      dateStr,
+      amount: fee,
+      beneficiary: '',
+      details: 'Revolut fee',
+      type: 'D',
+      category: 'Fees',
+      isManual: false
+    });
+  }
+
+  return transactions;
+}
+
 export function parseCSVRow(row: Record<string, string>, customCategories: CustomCategory[] = []): Transaction | null {
-  const type = getColumnValue(row, ['D/K', 'D/K']);
-  const details = getColumnValue(row, ['Details', 'Paaiškinimai']).trim().toUpperCase();
+  const normalized = normalizeRow(row);
+  if (isRevolutRow(normalized)) {
+    return parseRevolutRows(normalized, customCategories)[0] ?? null;
+  }
+
+  const type = getColumnValue(normalized, ['D/K', 'D/K']);
+  const details = getColumnValue(normalized, ['Details', 'Paaiškinimai']).trim().toUpperCase();
   
   // Skip turnover and closing balance lines
   if (details.includes('TURNOVER') || details.includes('APYVARTA') || 
@@ -46,10 +136,10 @@ export function parseCSVRow(row: Record<string, string>, customCategories: Custo
     return null;
   }
   
-  const dateStr = getColumnValue(row, ['Date', 'Data']);
-  const amount = parseFloat(getColumnValue(row, ['Amount', 'Suma']) || '0');
-  const beneficiary = getColumnValue(row, ['Beneficiary', 'Gavėjas']).trim();
-  const detailsOriginal = getColumnValue(row, ['Details', 'Paaiškinimai']).trim();
+  const dateStr = getColumnValue(normalized, ['Date', 'Data']);
+  const amount = parseAmount(getColumnValue(normalized, ['Amount', 'Suma']) || '0');
+  const beneficiary = getColumnValue(normalized, ['Beneficiary', 'Gavėjas']).trim();
+  const detailsOriginal = getColumnValue(normalized, ['Details', 'Paaiškinimai']).trim();
   const date = parseDate(dateStr);
   
   // Check if this is an opening balance line
@@ -70,6 +160,16 @@ export function parseCSVRow(row: Record<string, string>, customCategories: Custo
     category: isOpeningBalance ? 'Opening Balance' : categorizeTransaction(beneficiary, detailsOriginal, customCategories, isOpeningBalance ? 'K' : type as 'D' | 'K'),
     isManual: false
   };
+}
+
+export function parseCSVRows(row: Record<string, string>, customCategories: CustomCategory[] = []): Transaction[] {
+  const normalized = normalizeRow(row);
+  if (isRevolutRow(normalized)) {
+    return parseRevolutRows(normalized, customCategories);
+  }
+
+  const transaction = parseCSVRow(normalized, customCategories);
+  return transaction ? [transaction] : [];
 }
 
 // Helper function to re-categorize existing transactions

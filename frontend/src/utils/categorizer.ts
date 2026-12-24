@@ -66,6 +66,7 @@ const INVESTMENT_KEYWORDS = [
   'FONDU PARDAVIMAS', 'FONDO PARDAVIMAS',
   'DIVIDENDAI', 'DIVIDENDU', 'DIVIDEND',
   'ETORO', 'INTERACTIVE BROKERS', 'TRADING 212', 'REVOLUT INVEST',
+  'INVESTMENT ACCOUNT', 'ROBO PORTFOLIO', 'TO INVESTMENT ACCOUNT',
 ];
 
 const SAVINGS_KEYWORDS = [
@@ -96,6 +97,7 @@ const OWN_ACCOUNT_KEYWORDS = [
   'PERVEDIMAS TARP SAVO SASKAITU', 'TARP SAVO SASKAITU', 'TARP SAVO SASKAITOS',
   'SAVO SASKAITA', 'SAVO SASKAITON', 'I SAVO SASKAITA',
   'TARP SASKAITU', 'INTERNAL TRANSFER',
+  'OPEN BANKING DEPOSIT', 'OPEN BANKING',
 ];
 
 // First match wins. Keep specific merchants above generic words,
@@ -456,6 +458,10 @@ export function categorizeTransaction(
     if (matchesAny(text, customCategory.keywords)) {
       return customCategory.name;
     }
+  }
+
+  if (/^OBA[A-Z0-9]+$/i.test(details.trim())) {
+    return 'Own accounts';
   }
 
   const isIncome = transactionType === 'K';

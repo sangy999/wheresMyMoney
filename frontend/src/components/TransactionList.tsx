@@ -3,6 +3,7 @@ import { t, translateCategory } from '../utils/translations';
 import { Transaction } from '../types';
 import { generateTransactionId } from '../utils/csvParser';
 import { getDuplicateInfo } from '../utils/duplicates';
+import { getTransferPairInfo } from '../utils/transferPairs';
 
 interface TransactionListProps {
   transactions: Transaction[];
@@ -38,6 +39,9 @@ export default function TransactionList({ transactions, emptyLabel }: Transactio
         const duplicateInfo = allTransactions
           ? getDuplicateInfo(transaction, allTransactions, sources, splitDuplicateKeys)
           : null;
+        const pairInfo = allTransactions
+          ? getTransferPairInfo(transaction, allTransactions, sources)
+          : null;
 
         return (
           <article key={`${id}-${index}`} className={`activity-row ${isIgnored ? 'ignored' : ''}`}>
@@ -51,6 +55,13 @@ export default function TransactionList({ transactions, emptyLabel }: Transactio
                   <span className="activity-details">{transaction.details}</span>
                 )}
               </div>
+              {pairInfo && (
+                <div className="duplicate-meta">
+                  <span>
+                    {t('mappedWith', currentLanguage)} {pairInfo.otherSourceName}
+                  </span>
+                </div>
+              )}
               {duplicateInfo && (
                 <div className="duplicate-meta">
                   <span>
