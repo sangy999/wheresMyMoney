@@ -7,6 +7,8 @@ import { matchesDateRange } from '../utils/filters';
 import { Language, Transaction } from '../types';
 import { t, translateCategory, sortCategoriesByOrder, EXPENSE_CATEGORY_ORDER } from '../utils/translations';
 import TransactionList from './TransactionList';
+import BankIcon from './BankIcon';
+import { bankFromAccount } from '../utils/bank';
 
 function formatEuro(amount: number): string {
   return `€${amount.toFixed(2)}`;
@@ -186,6 +188,29 @@ export default function OverviewDashboard({ onShowActivity }: OverviewDashboardP
                 <strong>{wealth.closing === null ? '—' : formatEuro(wealth.closing)}</strong>
               </div>
             </div>
+            {wealth.accounts.length > 0 && (
+              <div className="account-wealth">
+                <p className="account-wealth-title">{t('accountWealth', currentLanguage)}</p>
+                {wealth.accounts.map(account => (
+                  <div key={account.key} className="account-wealth-row">
+                    <span className="account-wealth-iban">
+                      <BankIcon bank={bankFromAccount(account.iban, account.label)} />
+                      {account.label}
+                    </span>
+                    <span>
+                      {t('closingBalance', currentLanguage)}
+                      {' '}
+                      <strong>{account.closing === null ? '—' : formatEuro(account.closing)}</strong>
+                    </span>
+                    <span>
+                      {t('setAsideShort', currentLanguage)}
+                      {' '}
+                      <strong>{formatEuro(account.setAside)}</strong>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </section>

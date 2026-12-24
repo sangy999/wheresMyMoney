@@ -88,6 +88,93 @@ export function applyInternalTransferPairs(transactions: Transaction[]): Transac
   });
 }
 
+export function accountKey(transaction: Transaction): string {
+  if (transaction.accountIban) return transaction.accountIban;
+  if (transaction.sourceId) return `source:${transaction.sourceId}`;
+  if (transaction.sourceName) return `source:${transaction.sourceName}`;
+  return 'unknown';
+}
+
+function counterpartyIban(transaction: Transaction): string | null {
+  const details = transaction.details.trim().toUpperCase();
+  const beneficiary = transaction.beneficiary.trim().toUpperCase();
+  if (/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(details)) return details;
+  if (/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(beneficiary)) return beneficiary;
+  return null;
+}
+
+function isParkedAllocationCredit(transaction: Transaction): boolean {
+  if (transaction.type !== 'K') return false;
+  if (transaction.category !== 'Savings' && transaction.category !== 'Deposits' && transaction.category !== 'Investments') {
+    return false;
+  }
+  if (transaction.category === 'Investments' && transactionText(transaction).includes('DIVIDEND')) {
+    return false;
+  }
+  return true;
+}
+
+function pairOppositeMoves(
+  transactions: Transaction[],
+  isDebit: (transaction: Transaction) => boolean,
+  isCredit: (transaction: Transaction) => boolean,
+  sameKind: (debit: Transaction, credit: Transaction) => boolean
+): Set<string> {
+  const debits = transactions.filter(transaction => !transaction.isManual && isDebit(transaction));
+  const credits = transactions.filter(transaction => !transaction.isManual && isCredit(transaction));
+  const usedCredits = new Set<string>();
+  const mapped = new Set<string>();
+
+  const ranked = debits.flatMap(debit =>
+    credits
+      .filter(credit =>
+        accountKey(credit) !== accountKey(debit)
+        && amountsMatch(debit, credit)
+        && datesClose(debit, credit)
+        && sameKind(debit, credit)
+      )
+      .map(credit => {
+        const iban = counterpartyIban(debit);
+        const ibanMatch = iban && credit.accountIban === iban ? 0 : 1;
+        const dayDiff = Math.abs(debit.date.getTime() - credit.date.getTime()) / PAIR_DAY_WINDOW_MS;
+        return { debit, credit, score: ibanMatch * 10 + dayDiff };
+      })
+  ).sort((left, right) => left.score - right.score);
+
+  for (const match of ranked) {
+    const debitId = generateTransactionId(match.debit);
+    const creditId = generateTransactionId(match.credit);
+    if (mapped.has(debitId) || usedCredits.has(creditId)) continue;
+    mapped.add(debitId);
+    mapped.add(creditId);
+    usedCredits.add(creditId);
+  }
+
+  return mapped;
+}
+
+export function findMappedOwnAccountIds(transactions: Transaction[]): Set<string> {
+  return pairOppositeMoves(
+    transactions,
+    transaction => transaction.type === 'D' && transaction.category === 'Own accounts',
+    transaction => transaction.type === 'K' && transaction.category === 'Own accounts',
+    () => true
+  );
+}
+
+export function findMappedAllocationIds(transactions: Transaction[]): Set<string> {
+  return pairOppositeMoves(
+    transactions,
+    transaction => transaction.type === 'D' && (
+      transaction.category === 'Savings'
+      || transaction.category === 'Deposits'
+      || transaction.category === 'Investments'
+    ),
+    isParkedAllocationCredit,
+    (debit, credit) => debit.category === credit.category
+  );
+}
+
 export function getTransferPairInfo(
   transaction: Transaction,
   allTransactions: Transaction[],

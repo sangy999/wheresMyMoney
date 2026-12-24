@@ -10,6 +10,7 @@ export interface Transaction {
   manualEntryId?: string;
   sourceId?: string;
   sourceName?: string;
+  accountIban?: string;
 }
 
 export interface CsvSource {

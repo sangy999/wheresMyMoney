@@ -129,10 +129,20 @@ export function isRevolutConsolidatedStatement(text: string): boolean {
     && text.includes('Current Accounts Summaries');
 }
 
+function withAccountIban(transaction: Transaction, accountIban: string | undefined): Transaction {
+  return accountIban ? { ...transaction, accountIban } : transaction;
+}
+
+function normalizeIban(value: string): string | undefined {
+  const iban = value.replace(/\s+/g, '').toUpperCase();
+  return /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(iban) ? iban : undefined;
+}
+
 function parseConsolidatedAccountRow(
   row: string[],
   columns: { date: number; description: number; amount: number; fees: number },
-  customCategories: CustomCategory[]
+  customCategories: CustomCategory[],
+  accountIban?: string
 ): Transaction[] {
   const parsedDate = parseStatementDate(cell(row, columns.date));
   const signedAmount = parseMoney(cell(row, columns.amount));
@@ -148,7 +158,7 @@ function parseConsolidatedAccountRow(
 
   if (signedAmount !== 0) {
     const type: 'D' | 'K' = signedAmount < 0 ? 'D' : 'K';
-    transactions.push({
+    transactions.push(withAccountIban({
       date: parsedDate.date,
       dateStr: parsedDate.dateStr,
       amount: Math.abs(signedAmount),
@@ -157,11 +167,11 @@ function parseConsolidatedAccountRow(
       type,
       category: categorizeTransaction(beneficiary, description, customCategories, type),
       isManual: false
-    });
+    }, accountIban));
   }
 
   if (fee > 0) {
-    transactions.push({
+    transactions.push(withAccountIban({
       date: parsedDate.date,
       dateStr: parsedDate.dateStr,
       amount: fee,
@@ -170,7 +180,7 @@ function parseConsolidatedAccountRow(
       type: 'D',
       category: 'Fees',
       isManual: false
-    });
+    }, accountIban));
   }
 
   return transactions;
@@ -208,8 +218,38 @@ function parseConsolidatedEurOpening(rows: string[][]): number | null {
   return null;
 }
 
-function openingBalanceTransaction(amount: number, dateStr: string): Transaction {
-  return {
+function parseConsolidatedEurIban(rows: string[][]): string | undefined {
+  let inEurAccount = false;
+
+  for (const rawRow of rows) {
+    const row = rawRow.map(value => (value ?? '').replace(/^\uFEFF/, '').trim());
+    const firstCell = cell(row, 0);
+
+    if (firstCell === 'Current Accounts Transaction Statements') {
+      break;
+    }
+
+    if (firstCell === 'Personal Account (EUR)') {
+      inEurAccount = true;
+      continue;
+    }
+
+    if (firstCell.startsWith('Personal Account') || firstCell === 'Investment Services Summaries') {
+      inEurAccount = false;
+    }
+
+    if (!inEurAccount) continue;
+
+    if (firstCell === 'Account Number (IBAN)') {
+      return normalizeIban(cell(row, 1));
+    }
+  }
+
+  return undefined;
+}
+
+function openingBalanceTransaction(amount: number, dateStr: string, accountIban?: string): Transaction {
+  return withAccountIban({
     date: parseDate(dateStr),
     dateStr,
     amount,
@@ -218,7 +258,7 @@ function openingBalanceTransaction(amount: number, dateStr: string): Transaction
     type: 'K',
     category: 'Opening Balance',
     isManual: false,
-  };
+  }, accountIban);
 }
 
 export function parseRevolutConsolidatedStatement(
@@ -234,6 +274,7 @@ export function parseRevolutConsolidatedStatement(
   let inCurrentAccounts = false;
   let columns: { date: number; description: number; amount: number; fees: number } | null = null;
   const openingAmount = parseConsolidatedEurOpening(parsed.data);
+  const accountIban = parseConsolidatedEurIban(parsed.data);
 
   for (const rawRow of parsed.data) {
     const row = rawRow.map(value => (value ?? '').replace(/^\uFEFF/, '').trim());
@@ -267,13 +308,13 @@ export function parseRevolutConsolidatedStatement(
     }
 
     if (!columns) continue;
-    transactions.push(...parseConsolidatedAccountRow(row, columns, customCategories));
+    transactions.push(...parseConsolidatedAccountRow(row, columns, customCategories, accountIban));
   }
 
   if (openingAmount !== null && transactions.length > 0) {
     const years = Array.from(new Set(transactions.map(transaction => transaction.dateStr.slice(0, 4))));
     const dateStr = years.length === 1 ? `${years[0]}-01-01` : transactions[0].dateStr;
-    transactions.unshift(openingBalanceTransaction(openingAmount, dateStr));
+    transactions.unshift(openingBalanceTransaction(openingAmount, dateStr, accountIban));
   }
 
   return transactions;
@@ -334,11 +375,12 @@ function parseRevolutRows(row: Record<string, string>, customCategories: CustomC
   const transactions: Transaction[] = [];
   const beneficiary = revolutBeneficiary(description);
   const details = description || revolutType;
+  const accountIban = normalizeIban(getColumnValue(row, ['Account Number', 'IBAN', 'Account']));
 
   if (signedAmount !== 0) {
     const type: 'D' | 'K' = signedAmount < 0 ? 'D' : 'K';
     const amount = Math.abs(signedAmount);
-    transactions.push({
+    transactions.push(withAccountIban({
       date,
       dateStr,
       amount,
@@ -347,11 +389,11 @@ function parseRevolutRows(row: Record<string, string>, customCategories: CustomC
       type,
       category: categorizeTransaction(beneficiary, details, customCategories, type),
       isManual: false
-    });
+    }, accountIban));
   }
 
   if (fee > 0) {
-    transactions.push({
+    transactions.push(withAccountIban({
       date,
       dateStr,
       amount: fee,
@@ -360,7 +402,7 @@ function parseRevolutRows(row: Record<string, string>, customCategories: CustomC
       type: 'D',
       category: 'Fees',
       isManual: false
-    });
+    }, accountIban));
   }
 
   return transactions;
@@ -392,6 +434,7 @@ export function parseCSVRow(row: Record<string, string>, customCategories: Custo
   const beneficiary = getColumnValue(normalized, ['Beneficiary', 'Gavėjas']).trim();
   const detailsOriginal = getColumnValue(normalized, ['Details', 'Paaiškinimai']).trim();
   const date = parseDate(dateStr);
+  const accountIban = normalizeIban(getColumnValue(normalized, ['Account No', 'Sąskaitos Nr.', 'Saskaitos Nr.', 'Sąskaita']));
   
   // Check if this is an opening balance line
   const isOpeningBalance = details.includes('OPENING BALANCE') || 
@@ -401,7 +444,7 @@ export function parseCSVRow(row: Record<string, string>, customCategories: Custo
     return null;
   }
   
-  return {
+  return withAccountIban({
     date,
     dateStr,
     amount,
@@ -410,7 +453,7 @@ export function parseCSVRow(row: Record<string, string>, customCategories: Custo
     type: isOpeningBalance ? 'K' : type as 'D' | 'K',
     category: isOpeningBalance ? 'Opening Balance' : categorizeTransaction(beneficiary, detailsOriginal, customCategories, isOpeningBalance ? 'K' : type as 'D' | 'K'),
     isManual: false
-  };
+  }, accountIban);
 }
 
 function currencyConversionFee(details: string, amount: number): number {
