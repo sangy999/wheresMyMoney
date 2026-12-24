@@ -142,7 +142,9 @@ export function detectSubscriptions(transactions: Transaction[]): DetectedSubscr
     transaction.category !== 'Savings' &&
     transaction.category !== 'Deposits' &&
     transaction.category !== 'Credit card' &&
-    transaction.category !== 'Own accounts'
+    transaction.category !== 'Own accounts' &&
+    transaction.category !== 'Transfers' &&
+    transaction.category !== 'Fees'
   );
 
   const byMerchant = new Map<string, Transaction[]>();

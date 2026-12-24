@@ -1,6 +1,6 @@
 import Papa from 'papaparse';
 import { Transaction, CustomCategory } from '../types';
-import { categorizeTransaction } from './categorizer';
+import { applyMerchantRefunds, categorizeTransaction } from './categorizer';
 import { applyDetectedSubscriptions } from './subscriptions';
 
 export function getColumnValue(row: Record<string, string>, columnMappings: string[]): string {
@@ -176,6 +176,51 @@ function parseConsolidatedAccountRow(
   return transactions;
 }
 
+function parseConsolidatedEurOpening(rows: string[][]): number | null {
+  let inEurAccount = false;
+
+  for (const rawRow of rows) {
+    const row = rawRow.map(value => (value ?? '').replace(/^\uFEFF/, '').trim());
+    const firstCell = cell(row, 0);
+
+    if (firstCell === 'Current Accounts Transaction Statements') {
+      break;
+    }
+
+    if (firstCell === 'Personal Account (EUR)') {
+      inEurAccount = true;
+      continue;
+    }
+
+    if (firstCell.startsWith('Personal Account') || firstCell === 'Investment Services Summaries') {
+      inEurAccount = false;
+    }
+
+    if (!inEurAccount) continue;
+
+    const openingIndex = row.findIndex(value => value.trim() === 'Opening balance');
+    if (openingIndex === -1) continue;
+
+    const amount = parseMoney(cell(row, openingIndex + 1));
+    if (!isNaN(amount)) return amount;
+  }
+
+  return null;
+}
+
+function openingBalanceTransaction(amount: number, dateStr: string): Transaction {
+  return {
+    date: parseDate(dateStr),
+    dateStr,
+    amount,
+    beneficiary: '',
+    details: 'Opening balance',
+    type: 'K',
+    category: 'Opening Balance',
+    isManual: false,
+  };
+}
+
 export function parseRevolutConsolidatedStatement(
   text: string,
   customCategories: CustomCategory[] = []
@@ -188,6 +233,7 @@ export function parseRevolutConsolidatedStatement(
   const transactions: Transaction[] = [];
   let inCurrentAccounts = false;
   let columns: { date: number; description: number; amount: number; fees: number } | null = null;
+  const openingAmount = parseConsolidatedEurOpening(parsed.data);
 
   for (const rawRow of parsed.data) {
     const row = rawRow.map(value => (value ?? '').replace(/^\uFEFF/, '').trim());
@@ -224,6 +270,12 @@ export function parseRevolutConsolidatedStatement(
     transactions.push(...parseConsolidatedAccountRow(row, columns, customCategories));
   }
 
+  if (openingAmount !== null && transactions.length > 0) {
+    const years = Array.from(new Set(transactions.map(transaction => transaction.dateStr.slice(0, 4))));
+    const dateStr = years.length === 1 ? `${years[0]}-01-01` : transactions[0].dateStr;
+    transactions.unshift(openingBalanceTransaction(openingAmount, dateStr));
+  }
+
   return transactions;
 }
 
@@ -235,6 +287,10 @@ export function parseCsvText(text: string, customCategories: CustomCategory[] = 
   const results = Papa.parse<Record<string, string>>(text, {
     header: true,
     skipEmptyLines: true,
+    transformHeader: (header, index) => {
+      const trimmed = header.replace(/^\uFEFF/, '').trim();
+      return trimmed || `COLUMN_${index}`;
+    },
   });
 
   const transactions: Transaction[] = [];
@@ -319,9 +375,11 @@ export function parseCSVRow(row: Record<string, string>, customCategories: Custo
   const type = getColumnValue(normalized, ['D/K', 'D/K']);
   const details = getColumnValue(normalized, ['Details', 'Paaiškinimai']).trim().toUpperCase();
   
-  // Skip turnover and closing balance lines
+  // Skip turnover, closing balance, and accrued-interest lines
   if (details.includes('TURNOVER') || details.includes('APYVARTA') || 
-      details.includes('CLOSING BALANCE') || details.includes('LIKUTIS PABAIGAI')) {
+      details.includes('CLOSING BALANCE') || details.includes('LIKUTIS PABAIGAI') ||
+      details.includes('ACCRUED INTEREST') || details.includes('SUKAUPTOS PALUKANOS') ||
+      details.includes('SUKAUPTOS PALŪKANOS')) {
     return null;
   }
   
@@ -355,6 +413,14 @@ export function parseCSVRow(row: Record<string, string>, customCategories: Custo
   };
 }
 
+function currencyConversionFee(details: string, amount: number): number {
+  const match = details.match(/VALIUTOS KEITIMO MOK\s+([\d.,]+)\s*EUR/i);
+  if (!match) return 0;
+  const fee = parseAmount(match[1]);
+  if (!fee || fee <= 0 || fee >= amount) return 0;
+  return fee;
+}
+
 export function parseCSVRows(row: Record<string, string>, customCategories: CustomCategory[] = []): Transaction[] {
   const normalized = normalizeRow(row);
   if (isRevolutRow(normalized)) {
@@ -362,7 +428,21 @@ export function parseCSVRows(row: Record<string, string>, customCategories: Cust
   }
 
   const transaction = parseCSVRow(normalized, customCategories);
-  return transaction ? [transaction] : [];
+  if (!transaction) return [];
+
+  const fee = transaction.type === 'D' ? currencyConversionFee(transaction.details, transaction.amount) : 0;
+  if (fee <= 0) return [transaction];
+
+  return [
+    { ...transaction, amount: Math.round((transaction.amount - fee) * 100) / 100 },
+    {
+      ...transaction,
+      amount: fee,
+      beneficiary: '',
+      details: 'Currency conversion fee',
+      category: 'Fees',
+    },
+  ];
 }
 
 // Helper function to re-categorize existing transactions
@@ -377,7 +457,7 @@ export function recategorizeTransactions(transactions: Transaction[], customCate
       category: categorizeTransaction(t.beneficiary, t.details, customCategories, t.type)
     };
   });
-  return applyDetectedSubscriptions(categorized);
+  return applyDetectedSubscriptions(applyMerchantRefunds(categorized));
 }
 
 export function generateTransactionId(transaction: Transaction): string {

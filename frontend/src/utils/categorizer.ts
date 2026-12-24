@@ -1,4 +1,4 @@
-import { CustomCategory } from '../types';
+import { CustomCategory, Transaction } from '../types';
 
 function normalizeText(value: string): string {
   return value
@@ -7,11 +7,50 @@ function normalizeText(value: string): string {
     .replace(/[\u0300-\u036f]/g, '');
 }
 
+function isTokenChar(char: string | undefined): boolean {
+  return !!char && /[A-Z0-9]/.test(char);
+}
+
+function containsBounded(text: string, keyword: string): boolean {
+  let index = 0;
+  while (index <= text.length - keyword.length) {
+    const found = text.indexOf(keyword, index);
+    if (found === -1) return false;
+    const before = found === 0 ? undefined : text[found - 1];
+    const after = text[found + keyword.length];
+    if (!isTokenChar(before) && !isTokenChar(after)) {
+      return true;
+    }
+    index = found + 1;
+  }
+  return false;
+}
+
 function matchesAny(text: string, keywords: string[]): boolean {
   return keywords.some(keyword => {
     const normalizedKeyword = normalizeText(keyword);
-    return normalizedKeyword.length > 0 && text.includes(normalizedKeyword);
+    return normalizedKeyword.length > 0 && containsBounded(text, normalizedKeyword);
   });
+}
+
+function isGoogleOne(text: string): boolean {
+  return matchesAny(text, ['GOOGLE ONE', 'GOOGLE*ONE', 'GOOGLE *ONE'])
+    || (containsBounded(text, 'GOOGLE') && text.includes('G1SK'));
+}
+
+function isOwnAccountIban(beneficiary: string, details: string): boolean {
+  return /^LT\d{18}$/i.test(details.trim()) || /^LT\d{18}$/i.test(beneficiary.trim());
+}
+
+const REFUNDABLE_INCOME_CATEGORIES = new Set([
+  'Groceries', 'Restaurants', 'Gas/Fuel', 'Transport', 'Housing', 'Utilities',
+  'Telecom', 'Subscriptions', 'Shopping', 'Clothing', 'Kids', 'Home',
+  'Healthcare', 'Personal Care', 'Fitness', 'Pets', 'Insurance', 'Education',
+  'Travel', 'Entertainment', 'Charity', 'Cash', 'Other',
+]);
+
+function refundTokens(value: string): string[] {
+  return normalizeText(value).match(/[A-Z0-9]{6,}/g) ?? [];
 }
 
 function matchCategoryMap(text: string, categories: Record<string, string[]>): string | null {
@@ -120,6 +159,7 @@ const EXPENSE_CATEGORIES: Record<string, string[]> = {
     'VALSTYBES RINKLIAVA', 'RINKLIAVA', 'TAX PAYMENT',
     'SWEDBANK MOKESTIS', 'SEB MOKESTIS', 'LUMINOR MOKESTIS', 'CITADELE MOKESTIS',
     'REVOLUT FEE', 'PAYPAL FEE', 'VALIUTOS KEITIMAS', 'CURRENCY FEE',
+    'CURRENCY CONVERSION FEE', 'PASLAUGU PLANO', 'PASLAUGU PLANAS',
     'KORTELES ISDAVIMAS', 'KORTELES ATNAUJINIMAS', 'SMS BANKAS',
     'NEIGIAMAS LIKUTIS', 'KREDITO PALUKANOS', 'PAVEDIMO MOKESTIS',
     'MOKESTIS UZ PAVEDIMA', 'TARPTAUTINIS PAVEDIMAS', 'SWIFT MOKESTIS',
@@ -170,7 +210,7 @@ const EXPENSE_CATEGORIES: Record<string, string[]> = {
     'HILA', 'GROZIO CHIRURG', 'PLASTINE CHIRURG',
   ],
   'Utilities': [
-    'PASLAUGU PLANO', 'PASLAUGU PLANAS', 'KOMUNALINIAI', 'KOMUNALINES',
+    'KOMUNALINIAI', 'KOMUNALINES',
     'KOMUNALINIS', 'KOMUNALINIAI MOKEJIMAI',
     'ELEKTRA', 'ELEKTROS', 'ELEKTROS ENERGIJA', 'ESO', 'IGNITIS',
     'IGNITIS LT', 'ELEKTROS TINKLAI',
@@ -191,7 +231,8 @@ const EXPENSE_CATEGORIES: Record<string, string[]> = {
     'MICROSOFT', 'OFFICE 365', 'MICROSOFT 365', 'XBOX GAME PASS', 'MSFT',
     'SPOTIFY', 'DEEZER', 'TIDAL', 'YOUTUBE PREMIUM', 'YOUTUBE MUSIC',
     'YOUTUBE', 'SOUNDCLOUD',
-    'GOOGLE ONE', 'GOOGLE STORAGE', 'GOOGLE PLAY',
+    'GOOGLE ONE', 'GOOGLE*ONE', 'GOOGLE *ONE', 'GOOGLE STORAGE', 'GOOGLE PLAY',
+    'OPENROUTER',
     'APPLE.COM/BILL', 'APPLE.COM', 'ITUNES', 'ICLOUD', 'APPLE MUSIC',
     'APPLE TV', 'APPLE ONE',
     'NETFLIX', 'DISNEY PLUS', 'DISNEY+', 'HBO MAX', 'MAX.COM', 'PRIME VIDEO',
@@ -228,7 +269,7 @@ const EXPENSE_CATEGORIES: Record<string, string[]> = {
     'BARBORA', 'WOLT MARKET', 'LASTMILE', 'LAST MILE',
     'RIMI', 'RIMI HYPER', 'RIMI MINI', 'NORFA', 'NORFA XL',
     'IKI', 'IKIUKAS', 'IKI EXPRESS', 'IKI PREKYBA',
-    'LIDL', 'LIDL LT', 'AIBE', 'AIBĖ', 'PARDUOTUVE AIBE',
+    'LIDL', 'LIDL LT', 'AIBE', 'AIBĖ', 'PARDUOTUVE AIBE', 'MERE',
     'CIA MARKET', 'ČIA MARKET', 'CUP PREKYBA', 'TAUPYK',
     'PROMO CASH', 'PROMO CASH CARRY', 'MINIMA', 'VIKI', 'FRESH MARKET',
     'EXPRESS MARKET', 'NARVESEN', 'LIETUVOS SPAUDA', 'NARVESEN LT',
@@ -244,7 +285,7 @@ const EXPENSE_CATEGORIES: Record<string, string[]> = {
     'RIMI LT', 'MAXIMA LT',
   ],
   'Restaurants': [
-    'WOLT', 'BOLT FOOD', 'FOODORA', 'JAMMI', 'UBER EATS', 'WOLT LT',
+    'WOLT', 'BOLT FOOD', 'FOODORA', 'JAMMI', 'UBER EATS', 'WOLT LT', 'GREET',
     'RESTORANAS', 'RESTAURANT', 'VALGYKLA', 'KAVINE', 'KAVINES',
     'VIRTUVE',
     'CAFE', 'COFFEE', 'BISTRO', 'PICERIJA', 'PIZZA', 'PICA', 'PICERIJOS',
@@ -293,7 +334,8 @@ const EXPENSE_CATEGORIES: Record<string, string[]> = {
     'ECOLINES', 'FLIXBUS', 'SIMPLE EXPRESS', 'BUSTURAS',
     'INTER CARS', 'INTERCARS', 'AUTOAIBE', 'AUTODOC', 'AD BALTIC',
     'AUTOSERVISAS', 'AUTOSERVISO', 'AUTO SERVISAS',
-    'TECHNINE APZIURA', 'TECH APZIURA', 'TRANSEKSTA', 'REGITRA',
+    'TECHNINE APZIURA', 'TECH APZIURA', 'TRANSEKSTA', 'REGITRA', 'TUV NORD',
+    'AUTO VALYMAS',
     'PADANGOS', 'PADANGU', 'PADANGU CENTRAS', 'AUTO PLOVYKLA', 'PLOVYKLA',
     'TEPALU KEITIMAS', 'ALYVOS KEITIMAS',
     'AUTO NUOMA', 'AUTOMOBILIO NUOMA', 'CAR RENTAL',
@@ -376,11 +418,12 @@ const EXPENSE_CATEGORIES: Record<string, string[]> = {
     'KURSAI', 'KURSU', 'KALBU KURSAI', 'VAIRAVIMO KURSAI', 'VAIRAVIMO MOKYKLA',
     'COURSERA', 'UDEMY', 'SKILLSHARE', 'EDX', 'UDACITY',
     'VADOVELIAI', 'VADOVELIS', 'MOKSLO PRIEMONES',
-    'TUITION', 'UNIVERSITY', 'SCHOOL FEE',
+    'TUITION', 'UNIVERSITY', 'SCHOOL FEE', 'EDUCATION',
     'KONSULTACIJOS MOKSLO', 'KOREPETITOR',
   ],
   'Entertainment': [
     'STEAM', 'STEAMGAMES', 'STEAMPOWERED', 'EPIC GAMES', 'GOG.COM',
+    'ENEBA', 'JAGEX', 'GAME ROOM', 'GAMEROOM',
     'HUMBLE BUNDLE', 'HUMBLEBUNDLE',
     'PLAYSTATION', 'XBOX', 'NINTENDO', 'FACEIT', 'GAMES',
     'RIOT GAMES', 'BLIZZARD', 'ROCKSTAR GAMES', 'EA GAMES',
@@ -418,7 +461,7 @@ const EXPENSE_CATEGORIES: Record<string, string[]> = {
   'Shopping': [
     'PIGU.LT', 'PIGU LT', 'PIGULT', 'VARLE', 'VARLE.LT',
     'SKYTECH', 'SKYTECH LT', 'TOPO CENTRAS',
-    'AVITELA', 'AVITELA LT', 'ELECTROMARKT', 'ELEKTROMARKT',
+    'AVITELA', 'AVITELA LT', 'AVITELOS', 'ELECTROMARKT', 'ELEKTROMARKT',
     'TECHNORAMA', 'OMNITEL PARDUOTUVE',
     'ALIEXPRESS', 'ALI EXPRESS', 'ALIBABA', 'AMAZON', 'AMZN', 'EBAY',
     'TEMU', 'SHEIN', 'ASOS', 'CSFLOAT', 'D MARKET', 'DMARKET',
@@ -460,12 +503,16 @@ export function categorizeTransaction(
     }
   }
 
-  if (/^OBA[A-Z0-9]+$/i.test(details.trim())) {
+  if (/^OBA[A-Z0-9]+$/i.test(details.trim()) || isOwnAccountIban(beneficiary, details)) {
     return 'Own accounts';
   }
 
   const isIncome = transactionType === 'K';
   const isExpense = transactionType === 'D';
+
+  if (isGoogleOne(text)) {
+    return isIncome ? 'Refunds' : 'Subscriptions';
+  }
 
   if (!isExpense) {
     if (matchesAny(text, SALARY_KEYWORDS)) {
@@ -506,6 +553,9 @@ export function categorizeTransaction(
     if (isIncome && expenseMatch === 'Fees') {
       return 'Other Income';
     }
+    if (isIncome && REFUNDABLE_INCOME_CATEGORIES.has(expenseMatch)) {
+      return 'Refunds';
+    }
     return expenseMatch;
   }
 
@@ -514,4 +564,31 @@ export function categorizeTransaction(
   }
   
   return 'Other';
+}
+
+export function applyMerchantRefunds(transactions: Transaction[]): Transaction[] {
+  const debitTokens = new Map<string, Set<string>>();
+
+  for (const transaction of transactions) {
+    if (transaction.type !== 'D' || transaction.isManual) continue;
+    const key = normalizeText(transaction.beneficiary.trim());
+    if (!key) continue;
+    const tokens = debitTokens.get(key) ?? new Set<string>();
+    for (const token of refundTokens(`${transaction.beneficiary} ${transaction.details}`)) {
+      tokens.add(token);
+    }
+    debitTokens.set(key, tokens);
+  }
+
+  return transactions.map(transaction => {
+    if (transaction.type !== 'K' || transaction.isManual) return transaction;
+    if (transaction.category !== 'Other Income' && transaction.category !== 'Shopping') {
+      return transaction;
+    }
+    const key = normalizeText(transaction.beneficiary.trim());
+    const tokens = debitTokens.get(key);
+    if (!tokens) return transaction;
+    const matched = refundTokens(transaction.details).some(token => tokens.has(token));
+    return matched ? { ...transaction, category: 'Refunds' } : transaction;
+  });
 }
