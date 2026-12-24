@@ -4,6 +4,7 @@ import { Transaction } from '../types';
 import { generateTransactionId } from '../utils/csvParser';
 import { getDuplicateInfo } from '../utils/duplicates';
 import { getTransferPairInfo } from '../utils/transferPairs';
+import Tooltip from './Tooltip';
 
 interface TransactionListProps {
   transactions: Transaction[];
@@ -52,37 +53,47 @@ export default function TransactionList({ transactions, emptyLabel }: Transactio
                 <span>{translateCategory(transaction.category, currentLanguage)}</span>
                 {sourceLabel && <span className="source-tag">{sourceLabel}</span>}
                 {transaction.details && transaction.beneficiary && (
-                  <span className="activity-details">{transaction.details}</span>
+                  <Tooltip text={transaction.details}>
+                    <span className="activity-details">{transaction.details}</span>
+                  </Tooltip>
                 )}
               </div>
               {pairInfo && (
                 <div className="duplicate-meta">
-                  <span>
-                    {t('mappedWith', currentLanguage)} {pairInfo.otherSourceName}
-                  </span>
+                  <Tooltip help text={t('mappedWithHint', currentLanguage)}>
+                    <span>
+                      {t('mappedWith', currentLanguage)} {pairInfo.otherSourceName}
+                    </span>
+                  </Tooltip>
                 </div>
               )}
               {duplicateInfo && (
                 <div className="duplicate-meta">
-                  <span>
-                    {t('alsoIn', currentLanguage)} {duplicateInfo.otherSourceNames.join(', ')}
-                  </span>
+                  <Tooltip help text={t('alsoInHint', currentLanguage)}>
+                    <span>
+                      {t('alsoIn', currentLanguage)} {duplicateInfo.otherSourceNames.join(', ')}
+                    </span>
+                  </Tooltip>
                   {duplicateInfo.isSplit ? (
-                    <button
-                      type="button"
-                      className="text-btn duplicate-btn"
-                      onClick={() => collapseDuplicate(duplicateInfo.key)}
-                    >
-                      {t('countAsOne', currentLanguage)}
-                    </button>
+                    <Tooltip text={t('countAsOneHint', currentLanguage)}>
+                      <button
+                        type="button"
+                        className="text-btn duplicate-btn"
+                        onClick={() => collapseDuplicate(duplicateInfo.key)}
+                      >
+                        {t('countAsOne', currentLanguage)}
+                      </button>
+                    </Tooltip>
                   ) : (
-                    <button
-                      type="button"
-                      className="text-btn duplicate-btn"
-                      onClick={() => splitDuplicate(duplicateInfo.key)}
-                    >
-                      {t('countSeparately', currentLanguage)}
-                    </button>
+                    <Tooltip text={t('countSeparatelyHint', currentLanguage)}>
+                      <button
+                        type="button"
+                        className="text-btn duplicate-btn"
+                        onClick={() => splitDuplicate(duplicateInfo.key)}
+                      >
+                        {t('countSeparately', currentLanguage)}
+                      </button>
+                    </Tooltip>
                   )}
                 </div>
               )}
@@ -90,13 +101,15 @@ export default function TransactionList({ transactions, emptyLabel }: Transactio
             <div className={`activity-amount ${isIncome ? 'positive' : 'negative'}`}>
               {isIncome ? '+' : '-'}€{transaction.amount.toFixed(2)}
             </div>
-            <button
-              type="button"
-              className={`ignore-btn ${isIgnored ? 'unignore' : ''}`}
-              onClick={() => toggleIgnoreTransaction(transaction)}
-            >
-              {isIgnored ? t('unignore', currentLanguage) : t('ignore', currentLanguage)}
-            </button>
+            <Tooltip align="end" text={t(isIgnored ? 'unignoreHint' : 'ignoreHint', currentLanguage)}>
+              <button
+                type="button"
+                className={`ignore-btn ${isIgnored ? 'unignore' : ''}`}
+                onClick={() => toggleIgnoreTransaction(transaction)}
+              >
+                {isIgnored ? t('unignore', currentLanguage) : t('ignore', currentLanguage)}
+              </button>
+            </Tooltip>
           </article>
         );
       })}

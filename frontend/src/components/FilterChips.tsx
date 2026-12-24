@@ -2,6 +2,7 @@ import { useApp } from '../context/AppContext';
 import { t } from '../utils/translations';
 import { countActiveFilters, isNarrowedDateRange, visibleSelectedCategories } from '../utils/filters';
 import { formatDateForInput, parseDate } from '../utils/csvParser';
+import Tooltip from './Tooltip';
 
 interface FilterChipsProps {
   filtersOpen: boolean;
@@ -30,44 +31,67 @@ export default function FilterChips({ filtersOpen, onToggleFilters }: FilterChip
     sources.map(source => source.id)
   );
   const selectedExpenses = visibleSelectedCategories(filterState.selectedExpenseCategories, expenseCategories);
-  const chips: string[] = [];
+  const chips: { key: string; label: string; hint?: string }[] = [];
 
   if (isNarrowedDateRange(filterState.dateFrom, filterState.dateTo, fullDateFrom, fullDateTo)) {
-    chips.push(`${filterState.dateFrom || '…'} – ${filterState.dateTo || '…'}`);
+    chips.push({
+      key: 'dates',
+      label: `${filterState.dateFrom || '…'} – ${filterState.dateTo || '…'}`,
+      hint: t('dateRange', currentLanguage),
+    });
   }
   if (filterState.filterExpenses && !filterState.filterIncome) {
-    chips.push(t('expensesOnly', currentLanguage));
+    chips.push({ key: 'expenses', label: t('expensesOnly', currentLanguage) });
   }
   if (!filterState.filterExpenses && filterState.filterIncome) {
-    chips.push(t('incomeOnly', currentLanguage));
+    chips.push({ key: 'income', label: t('incomeOnly', currentLanguage) });
   }
   if (filterState.amountMin !== null || filterState.amountMax !== null) {
-    chips.push(`€${filterState.amountMin ?? 0} – ${filterState.amountMax ?? '∞'}`);
+    chips.push({
+      key: 'amount',
+      label: `€${filterState.amountMin ?? 0} – ${filterState.amountMax ?? '∞'}`,
+      hint: t('amountRange', currentLanguage),
+    });
   }
   if (
     selectedExpenses.length > 0 &&
     selectedExpenses.length < expenseCategories.length
   ) {
-    chips.push(`${selectedExpenses.length}/${expenseCategories.length}`);
+    chips.push({
+      key: 'categories',
+      label: `${selectedExpenses.length}/${expenseCategories.length}`,
+      hint: t('filterCategoriesHint', currentLanguage),
+    });
   }
   const selectedSources = sources.filter(source => filterState.selectedSourceIds.includes(source.id));
   if (sources.length > 0 && selectedSources.length !== sources.length) {
-    chips.push(`${selectedSources.length}/${sources.length} ${t('csvFiles', currentLanguage)}`);
+    chips.push({
+      key: 'sources',
+      label: `${selectedSources.length}/${sources.length} ${t('csvFiles', currentLanguage)}`,
+      hint: t('filterSourcesHint', currentLanguage),
+    });
   }
 
   return (
     <div className="filter-chips">
-      <button
-        type="button"
-        className={`ghost-btn ${filtersOpen ? 'active' : ''}`}
-        aria-expanded={filtersOpen}
-        onClick={onToggleFilters}
+      <Tooltip
+        text={filtersOpen ? t('hideFilters', currentLanguage) : t('showFilters', currentLanguage)}
+        placement="bottom"
       >
-        {t('filters', currentLanguage)}
-        {activeCount > 0 ? ` · ${activeCount}` : ''}
-      </button>
+        <button
+          type="button"
+          className={`ghost-btn ${filtersOpen ? 'active' : ''}`}
+          aria-expanded={filtersOpen}
+          onClick={onToggleFilters}
+        >
+          {t('filters', currentLanguage)}
+          {activeCount > 0 ? ` · ${activeCount}` : ''}
+        </button>
+      </Tooltip>
       {chips.map(chip => (
-        <span key={chip} className="chip">{chip}</span>
+        <Tooltip key={chip.key} text={chip.hint ?? ''} placement="bottom">
+          <span className="chip">{chip.label}</span>
+        </Tooltip>
       ))}
       {chips.length === 0 && (
         <span className="chip muted">{t('allCategories', currentLanguage)}</span>

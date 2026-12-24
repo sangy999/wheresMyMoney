@@ -1,4 +1,5 @@
 import { BankInfo } from '../utils/bank';
+import Tooltip from './Tooltip';
 
 const MARK: Record<BankInfo['id'], string> = {
   swedbank: 'S',
@@ -12,12 +13,13 @@ const MARK: Record<BankInfo['id'], string> = {
 
 export default function BankIcon({ bank }: { bank: BankInfo }) {
   return (
-    <span
-      className={`bank-icon bank-icon-${bank.id}`}
-      title={bank.name}
-      aria-label={bank.name}
-    >
-      {MARK[bank.id]}
-    </span>
+    <Tooltip text={bank.name}>
+      <span
+        className={`bank-icon bank-icon-${bank.id}`}
+        aria-label={bank.name}
+      >
+        {MARK[bank.id]}
+      </span>
+    </Tooltip>
   );
 }

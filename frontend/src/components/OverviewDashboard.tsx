@@ -1,5 +1,5 @@
 import { useApp } from '../context/AppContext';
-import { computeCurrentWealth, isAllocationCategory, isNeutralCategory } from '../utils/cashflow';
+import { categoryHintKey, computeCurrentWealth, isAllocationCategory, isNeutralCategory } from '../utils/cashflow';
 import { getManualEntriesAsTransactions } from '../utils/analyzer';
 import { collapseCrossFileDuplicates } from '../utils/duplicates';
 import { parseDate } from '../utils/csvParser';
@@ -8,6 +8,7 @@ import { Language, Transaction } from '../types';
 import { t, translateCategory, sortCategoriesByOrder, EXPENSE_CATEGORY_ORDER } from '../utils/translations';
 import TransactionList from './TransactionList';
 import BankIcon from './BankIcon';
+import Tooltip from './Tooltip';
 import { bankFromAccount } from '../utils/bank';
 
 function formatEuro(amount: number): string {
@@ -146,45 +147,62 @@ export default function OverviewDashboard({ onShowActivity }: OverviewDashboardP
     onShowActivity();
   };
 
+  const spendBarHint = (category: string) => {
+    const key = categoryHintKey(category);
+    return key ? t(key, currentLanguage) : '';
+  };
+
   return (
     <div className="overview">
       <section className="hero-panel">
         <div className="hero-split">
           <div className="hero-side">
             <p className="hero-kicker">
-              {keptLabel}
+              <Tooltip help text={t('keptHint', currentLanguage)}>{keptLabel}</Tooltip>
             </p>
             <p className={`hero-amount ${keptPositive ? 'positive' : 'negative'}`}>
               {formatEuro(Math.abs(data.summary.net_balance))}
             </p>
             <div className="hero-metrics hero-metrics-period">
               <div>
-                <span>{t('spentShort', currentLanguage)}</span>
+                <Tooltip help text={t('spentHint', currentLanguage)}>
+                  <span className="metric-label">{t('spentShort', currentLanguage)}</span>
+                </Tooltip>
                 <strong className="negative">{formatEuro(data.summary.total_expenses)}</strong>
               </div>
               <div>
-                <span>{t('incomeShort', currentLanguage)}</span>
+                <Tooltip help text={t('incomeHint', currentLanguage)}>
+                  <span className="metric-label">{t('incomeShort', currentLanguage)}</span>
+                </Tooltip>
                 <strong className="positive">{formatEuro(data.summary.total_income)}</strong>
               </div>
             </div>
           </div>
           <div className="hero-divider" aria-hidden="true" />
           <div className="hero-side">
-            <p className="hero-kicker">{t('currentOwned', currentLanguage)}</p>
+            <p className="hero-kicker">
+              <Tooltip help text={t('ownedHint', currentLanguage)}>{t('currentOwned', currentLanguage)}</Tooltip>
+            </p>
             <p className={`hero-amount ${wealth.owned === null ? '' : ownedPositive ? 'positive' : 'negative'}`}>
               {wealth.owned === null ? '—' : formatEuro(wealth.owned)}
             </p>
             <div className="hero-metrics hero-metrics-wealth">
               <div>
-                <span>{t('setAsideShort', currentLanguage)}</span>
+                <Tooltip help text={t('setAsideHint', currentLanguage)}>
+                  <span className="metric-label">{t('setAsideShort', currentLanguage)}</span>
+                </Tooltip>
                 <strong>{formatEuro(wealth.setAside)}</strong>
               </div>
               <div>
-                <span>{t('ownAccountsShort', currentLanguage)}</span>
+                <Tooltip help text={t('ownAccountsHint', currentLanguage)}>
+                  <span className="metric-label">{t('ownAccountsShort', currentLanguage)}</span>
+                </Tooltip>
                 <strong>{formatEuro(wealth.ownAccounts)}</strong>
               </div>
               <div>
-                <span>{t('closingBalance', currentLanguage)}</span>
+                <Tooltip help text={t('closingHint', currentLanguage)}>
+                  <span className="metric-label">{t('closingBalance', currentLanguage)}</span>
+                </Tooltip>
                 <strong>{wealth.closing === null ? '—' : formatEuro(wealth.closing)}</strong>
               </div>
             </div>
@@ -198,12 +216,16 @@ export default function OverviewDashboard({ onShowActivity }: OverviewDashboardP
                       {account.label}
                     </span>
                     <span>
-                      {t('closingBalance', currentLanguage)}
+                      <Tooltip help text={t('closingHint', currentLanguage)}>
+                        {t('closingBalance', currentLanguage)}
+                      </Tooltip>
                       {' '}
                       <strong>{account.closing === null ? '—' : formatEuro(account.closing)}</strong>
                     </span>
                     <span>
-                      {t('setAsideShort', currentLanguage)}
+                      <Tooltip help text={t('setAsideHint', currentLanguage)}>
+                        {t('setAsideShort', currentLanguage)}
+                      </Tooltip>
                       {' '}
                       <strong>{formatEuro(account.setAside)}</strong>
                     </span>
@@ -229,20 +251,23 @@ export default function OverviewDashboard({ onShowActivity }: OverviewDashboardP
                   ? ((value / data.summary.total_expenses) * 100).toFixed(0)
                   : '0';
                 return (
-                  <button
-                    key={category}
-                    type="button"
-                    className="spend-bar"
-                    onClick={() => focusCategory(category)}
-                  >
-                    <div className="spend-bar-top">
-                      <span>{translateCategory(category, currentLanguage)}</span>
-                      <span>€{value.toFixed(2)} · {share}%</span>
-                    </div>
-                    <div className="spend-bar-track">
-                      <div className="spend-bar-fill" style={{ width }} />
-                    </div>
-                  </button>
+                  <div key={category}>
+                    <Tooltip block text={spendBarHint(category)}>
+                      <button
+                        type="button"
+                        className="spend-bar"
+                        onClick={() => focusCategory(category)}
+                      >
+                        <div className="spend-bar-top">
+                          <span>{translateCategory(category, currentLanguage)}</span>
+                          <span>€{value.toFixed(2)} · {share}%</span>
+                        </div>
+                        <div className="spend-bar-track">
+                          <div className="spend-bar-fill" style={{ width }} />
+                        </div>
+                      </button>
+                    </Tooltip>
+                  </div>
                 );
               })}
             </div>
@@ -253,17 +278,20 @@ export default function OverviewDashboard({ onShowActivity }: OverviewDashboardP
                 {neutralMoves.map(([category, amount]) => {
                   const value = amount as number;
                   return (
-                    <button
-                      key={category}
-                      type="button"
-                      className="spend-bar"
-                      onClick={() => focusCategory(category)}
-                    >
-                      <div className="spend-bar-top">
-                        <span>{translateCategory(category, currentLanguage)}</span>
-                        <span>€{value.toFixed(2)}</span>
-                      </div>
-                    </button>
+                    <div key={category}>
+                      <Tooltip block text={spendBarHint(category)}>
+                        <button
+                          type="button"
+                          className="spend-bar"
+                          onClick={() => focusCategory(category)}
+                        >
+                          <div className="spend-bar-top">
+                            <span>{translateCategory(category, currentLanguage)}</span>
+                            <span>€{value.toFixed(2)}</span>
+                          </div>
+                        </button>
+                      </Tooltip>
+                    </div>
                   );
                 })}
               </div>
@@ -271,22 +299,27 @@ export default function OverviewDashboard({ onShowActivity }: OverviewDashboardP
           )}
           {setAside.length > 0 && (
             <div className="set-aside-block">
-              <h3 className="section-title">{t('setAside', currentLanguage)}</h3>
+              <h3 className="section-title">
+                <Tooltip help text={t('setAsideHint', currentLanguage)}>{t('setAside', currentLanguage)}</Tooltip>
+              </h3>
               <div className="spend-bars">
                 {setAside.map(([category, amount]) => {
                   const value = amount as number;
                   return (
-                    <button
-                      key={category}
-                      type="button"
-                      className="spend-bar"
-                      onClick={() => focusCategory(category)}
-                    >
-                      <div className="spend-bar-top">
-                        <span>{translateCategory(category, currentLanguage)}</span>
-                        <span>€{value.toFixed(2)}</span>
-                      </div>
-                    </button>
+                    <div key={category}>
+                      <Tooltip block text={spendBarHint(category)}>
+                        <button
+                          type="button"
+                          className="spend-bar"
+                          onClick={() => focusCategory(category)}
+                        >
+                          <div className="spend-bar-top">
+                            <span>{translateCategory(category, currentLanguage)}</span>
+                            <span>€{value.toFixed(2)}</span>
+                          </div>
+                        </button>
+                      </Tooltip>
+                    </div>
                   );
                 })}
               </div>

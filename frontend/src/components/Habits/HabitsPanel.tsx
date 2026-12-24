@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import { analyzeHabits } from '../../utils/habits';
 import { t, translations } from '../../utils/translations';
+import Tooltip from '../Tooltip';
 
 function weekdayName(index: number, language: 'en' | 'lt'): string {
   const names = translations[language].weekdayNames;
@@ -49,19 +50,27 @@ export default function HabitsPanel() {
       <section className="panel-card habits-kpis">
         <div className="hero-metrics habits-metrics">
           <div>
-            <span>{t('weekdayAvg', currentLanguage)}</span>
+            <Tooltip help text={t('weekdayAvgHint', currentLanguage)}>
+              <span className="metric-label">{t('weekdayAvg', currentLanguage)}</span>
+            </Tooltip>
             <strong>€{habits.weekday.avgPerDay.toFixed(2)}</strong>
           </div>
           <div>
-            <span>{t('weekendAvg', currentLanguage)}</span>
+            <Tooltip help text={t('weekendAvgHint', currentLanguage)}>
+              <span className="metric-label">{t('weekendAvg', currentLanguage)}</span>
+            </Tooltip>
             <strong>€{habits.weekend.avgPerDay.toFixed(2)}</strong>
           </div>
           <div>
-            <span>{t('expensesPerWeek', currentLanguage)}</span>
+            <Tooltip help text={t('expensesPerWeekHint', currentLanguage)}>
+              <span className="metric-label">{t('expensesPerWeek', currentLanguage)}</span>
+            </Tooltip>
             <strong>{habits.expensesPerWeek.toFixed(1)}</strong>
           </div>
           <div>
-            <span>{t('avgTicket', currentLanguage)}</span>
+            <Tooltip help text={t('avgTicketHint', currentLanguage)}>
+              <span className="metric-label">{t('avgTicket', currentLanguage)}</span>
+            </Tooltip>
             <strong>€{habits.avgTicket.toFixed(2)}</strong>
           </div>
         </div>
@@ -72,12 +81,12 @@ export default function HabitsPanel() {
           <h3 className="section-title">{t('weekdayVsWeekend', currentLanguage)}</h3>
           <div className="habit-split">
             <div>
-              <span>{t('weekdaysLabel', currentLanguage)}</span>
+              <span className="metric-label">{t('weekdaysLabel', currentLanguage)}</span>
               <strong>€{habits.weekday.total.toFixed(2)}</strong>
               <em>{habits.weekday.count} · {weekdayShare.toFixed(0)}%</em>
             </div>
             <div>
-              <span>{t('weekendLabel', currentLanguage)}</span>
+              <span className="metric-label">{t('weekendLabel', currentLanguage)}</span>
               <strong>€{habits.weekend.total.toFixed(2)}</strong>
               <em>{habits.weekend.count} · {weekendShare.toFixed(0)}%</em>
             </div>
@@ -88,11 +97,13 @@ export default function HabitsPanel() {
           <h3 className="section-title">{t('howOften', currentLanguage)}</h3>
           <div className="habit-stats">
             <div>
-              <span>{t('habitExpenseCount', currentLanguage)}</span>
+              <span className="metric-label">{t('habitExpenseCount', currentLanguage)}</span>
               <strong>{habits.expenseCount}</strong>
             </div>
             <div>
-              <span>{t('avgDaysBetween', currentLanguage)}</span>
+              <Tooltip help text={t('avgDaysBetweenHint', currentLanguage)}>
+                <span className="metric-label">{t('avgDaysBetween', currentLanguage)}</span>
+              </Tooltip>
               <strong>
                 {habits.avgDaysBetweenSpendDays === null
                   ? '—'
@@ -100,7 +111,9 @@ export default function HabitsPanel() {
               </strong>
             </div>
             <div>
-              <span>{t('activeDayShare', currentLanguage)}</span>
+              <Tooltip help text={t('activeDayShareHint', currentLanguage)}>
+                <span className="metric-label">{t('activeDayShare', currentLanguage)}</span>
+              </Tooltip>
               <strong>{(habits.activeDayShare * 100).toFixed(0)}%</strong>
             </div>
           </div>
@@ -135,14 +148,20 @@ export default function HabitsPanel() {
       </section>
 
       <section className="panel-card">
-        <h3 className="section-title">{t('detectedSubscriptions', currentLanguage)}</h3>
+        <h3 className="section-title">
+          <Tooltip help text={t('subscriptionsHint', currentLanguage)}>
+            {t('detectedSubscriptions', currentLanguage)}
+          </Tooltip>
+        </h3>
         {habits.detectedSubscriptions.length === 0 ? (
           <div className="no-transactions">{t('noDetectedSubscriptions', currentLanguage)}</div>
         ) : (
           <div className="habit-merchants">
             {habits.detectedSubscriptions.map(subscription => (
               <div key={`${subscription.merchant}-${subscription.typicalAmount}-${subscription.cadence}`} className="habit-merchant">
-                <div className="habit-merchant-name">{subscription.merchant}</div>
+                <Tooltip text={subscription.merchant}>
+                  <div className="habit-merchant-name">{subscription.merchant}</div>
+                </Tooltip>
                 <div className="habit-merchant-meta">
                   {cadenceLabel(subscription.cadence, currentLanguage)}
                   {' · '}
@@ -158,14 +177,20 @@ export default function HabitsPanel() {
       </section>
 
       <section className="panel-card">
-        <h3 className="section-title">{t('recurringMerchants', currentLanguage)}</h3>
+        <h3 className="section-title">
+          <Tooltip help text={t('recurringHint', currentLanguage)}>
+            {t('recurringMerchants', currentLanguage)}
+          </Tooltip>
+        </h3>
         {habits.recurringMerchants.length === 0 ? (
           <div className="no-transactions">{t('noRecurringMerchants', currentLanguage)}</div>
         ) : (
           <div className="habit-merchants">
             {habits.recurringMerchants.map(merchant => (
               <div key={merchant.merchant} className="habit-merchant">
-                <div className="habit-merchant-name">{merchant.merchant}</div>
+                <Tooltip text={merchant.merchant}>
+                  <div className="habit-merchant-name">{merchant.merchant}</div>
+                </Tooltip>
                 <div className="habit-merchant-meta">
                   {merchant.visits} {t('visits', currentLanguage)}
                   {' · '}

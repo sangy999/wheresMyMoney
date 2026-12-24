@@ -17,6 +17,13 @@ export function isNeutralCategory(category: string): boolean {
   return NEUTRAL_CATEGORIES.has(category);
 }
 
+export function categoryHintKey(category: string): string | null {
+  if (category === 'Transfers') return 'transfersHint';
+  if (isNeutralCategory(category)) return 'neutralMoveHint';
+  if (isAllocationCategory(category)) return 'allocationHint';
+  return null;
+}
+
 function transactionText(transaction: Transaction): string {
   return `${transaction.beneficiary} ${transaction.details}`
     .toUpperCase()

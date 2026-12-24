@@ -11,6 +11,7 @@ import SettingsPanel from './components/SettingsPanel';
 import OverviewDashboard from './components/OverviewDashboard';
 import ActivityView from './components/ActivityView';
 import FilterChips from './components/FilterChips';
+import Tooltip from './components/Tooltip';
 import { useApp } from './context/AppContext';
 import { t } from './utils/translations';
 import './App.css';
@@ -82,15 +83,19 @@ function AppContent() {
               <div className="source-list">
                 {sources.map(source => (
                   <span key={source.id} className="source-chip">
-                    <span className="source-chip-name">{source.name}</span>
-                    <button
-                      type="button"
-                      className="source-chip-remove"
-                      onClick={() => removeSource(source.id)}
-                      aria-label={`${t('removeFile', currentLanguage)} ${source.name}`}
-                    >
-                      ×
-                    </button>
+                    <Tooltip text={source.name} placement="bottom">
+                      <span className="source-chip-name">{source.name}</span>
+                    </Tooltip>
+                    <Tooltip text={`${t('removeFile', currentLanguage)} ${source.name}`} placement="bottom">
+                      <button
+                        type="button"
+                        className="source-chip-remove"
+                        onClick={() => removeSource(source.id)}
+                        aria-label={`${t('removeFile', currentLanguage)} ${source.name}`}
+                      >
+                        ×
+                      </button>
+                    </Tooltip>
                   </span>
                 ))}
               </div>

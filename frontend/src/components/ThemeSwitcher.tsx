@@ -1,5 +1,6 @@
 import { useApp } from '../context/AppContext';
 import { t, translations } from '../utils/translations';
+import Tooltip from './Tooltip';
 
 export default function ThemeSwitcher() {
   const { currentTheme, setTheme, currentLanguage } = useApp();
@@ -11,14 +12,15 @@ export default function ThemeSwitcher() {
       : nextTheme;
 
   return (
-    <button
-      type="button"
-      className="theme-toggle"
-      onClick={() => setTheme(nextTheme)}
-      aria-label={t('selectTheme', currentLanguage)}
-      title={t('selectTheme', currentLanguage)}
-    >
-      {nextLabel}
-    </button>
+    <Tooltip align="end" text={`${t('selectTheme', currentLanguage)}: ${nextLabel}`} placement="bottom">
+      <button
+        type="button"
+        className="theme-toggle"
+        onClick={() => setTheme(nextTheme)}
+        aria-label={t('selectTheme', currentLanguage)}
+      >
+        {nextLabel}
+      </button>
+    </Tooltip>
   );
 }

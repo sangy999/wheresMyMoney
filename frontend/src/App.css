@@ -267,10 +267,12 @@
 }
 
 .source-chip-name {
+  display: inline-block;
   max-width: 180px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  vertical-align: top;
 }
 
 .source-chip-remove {
@@ -1007,7 +1009,9 @@
     gap: 8px;
   }
 
-  .source-chip-name {
+  .source-chip-name,
+  .source-chip .tooltip,
+  .source-chip .tooltip-target {
     max-width: 96px;
   }
 
@@ -1150,6 +1154,12 @@
   width: 100%;
 }
 
+.dropzone .tooltip,
+.dropzone .tooltip-target {
+  display: block;
+  width: 100%;
+}
+
 .dropzone .file-label {
   width: 100%;
   min-height: 88px;
@@ -1263,7 +1273,17 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.hero-metrics span {
+.hero-metrics > div,
+.habits-metrics > div,
+.habit-split > div,
+.habit-stats > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.hero-metrics .metric-label {
   display: block;
   color: var(--text-secondary);
   font-size: 13px;
@@ -1450,10 +1470,12 @@
 }
 
 .activity-details {
+  display: inline-block;
   max-width: 280px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  vertical-align: top;
 }
 
 .activity-amount {
@@ -1515,8 +1537,8 @@
   grid-template-columns: 1fr;
 }
 
-.habit-split span,
-.habit-stats span {
+.habit-split .metric-label,
+.habit-stats .metric-label {
   display: block;
   color: var(--text-secondary);
   font-size: 13px;
@@ -1565,11 +1587,14 @@
 }
 
 .habit-merchant-name {
+  display: inline-block;
   font-weight: 650;
   min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  vertical-align: top;
 }
 
 .habit-merchant-meta {
@@ -1621,4 +1646,88 @@
   .chart-canvas-wrap.chart-canvas-tall {
     height: 320px;
   }
+}
+
+.tooltip {
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
+  min-width: 0;
+  vertical-align: top;
+}
+
+.tooltip-block {
+  display: flex;
+  width: 100%;
+}
+
+.tooltip-target {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tooltip-block .tooltip-target {
+  display: block;
+  width: 100%;
+}
+
+.tooltip-help .tooltip-target {
+  display: inline-block;
+  max-width: 100%;
+  cursor: help;
+}
+
+.source-chip .tooltip,
+.source-chip .tooltip-target {
+  max-width: 180px;
+}
+
+.activity-meta .tooltip,
+.activity-meta .tooltip-target,
+.activity-meta .activity-details {
+  max-width: 280px;
+}
+
+.habit-merchant .tooltip,
+.habit-merchant .tooltip-target {
+  max-width: 100%;
+}
+
+.tooltip-bubble {
+  position: absolute;
+  z-index: 70;
+  left: 0;
+  bottom: calc(100% + 6px);
+  width: max-content;
+  max-width: min(280px, 70vw);
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-card-active);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color-hover);
+  box-shadow: 0 8px 20px var(--shadow);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.tooltip-bottom .tooltip-bubble {
+  bottom: auto;
+  top: calc(100% + 6px);
+}
+
+.tooltip-end .tooltip-bubble {
+  left: auto;
+  right: 0;
+}
+
+.tooltip:hover .tooltip-bubble,
+.tooltip:focus-within .tooltip-bubble {
+  opacity: 1;
+  visibility: visible;
 }

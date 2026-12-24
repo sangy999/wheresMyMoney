@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { isAllocationCategory, isNeutralCategory } from '../../utils/cashflow';
+import { categoryHintKey, isAllocationCategory, isNeutralCategory } from '../../utils/cashflow';
 import { t, translateCategory, translations, sortCategoriesByOrder, EXPENSE_CATEGORY_ORDER, INCOME_CATEGORY_ORDER } from '../../utils/translations';
 import { Transaction } from '../../types';
 import { generateTransactionId } from '../../utils/csvParser';
+import Tooltip from '../Tooltip';
 
 export default function MonthlyStatsContent() {
   const { data, currentLanguage } = useApp();
@@ -82,15 +83,17 @@ function MonthCard({ month, stats, formatMonthName, maxExpenses }: { month: stri
 
   return (
     <div className="month-card">
-      <div className="month-header" onClick={() => setIsOpen(!isOpen)}>
-        <div className="month-header-copy">
-          <span>{formatMonthName(month)}</span>
-          <div className="spend-bar-track">
-            <div className="spend-bar-fill" style={{ width: spendWidth }} />
+      <Tooltip block placement="bottom" text={t('monthExpandHint', currentLanguage)}>
+        <div className="month-header" onClick={() => setIsOpen(!isOpen)}>
+          <div className="month-header-copy">
+            <span>{formatMonthName(month)}</span>
+            <div className="spend-bar-track">
+              <div className="spend-bar-fill" style={{ width: spendWidth }} />
+            </div>
           </div>
+          <span className="expand-icon">{isOpen ? '▲' : '▼'}</span>
         </div>
-        <span className="expand-icon">{isOpen ? '▲' : '▼'}</span>
-      </div>
+      </Tooltip>
       <div className="month-stats-container">
         <div className="month-stat">
           <span className="month-label">{t('income', currentLanguage)}</span>
@@ -101,11 +104,15 @@ function MonthCard({ month, stats, formatMonthName, maxExpenses }: { month: stri
           <span className="month-value negative">€{stats.expenses.toFixed(2)}</span>
         </div>
         <div className="month-stat">
-          <span className="month-label">{t('setAside', currentLanguage)}</span>
+          <Tooltip help text={t('setAsideHint', currentLanguage)}>
+            <span className="month-label">{t('setAside', currentLanguage)}</span>
+          </Tooltip>
           <span className="month-value">€{(stats.allocated || 0).toFixed(2)}</span>
         </div>
         <div className="month-stat">
-          <span className="month-label">{t('netBalance', currentLanguage)}</span>
+          <Tooltip help text={t('netBalanceHint', currentLanguage)}>
+            <span className="month-label">{t('netBalance', currentLanguage)}</span>
+          </Tooltip>
           <span className={`month-value ${netBalanceClass}`}>€{stats.netBalance.toFixed(2)}</span>
         </div>
         <div className="month-stat">
@@ -156,7 +163,9 @@ function MonthCard({ month, stats, formatMonthName, maxExpenses }: { month: stri
           )}
           {setAsideCategories.length > 0 && (
             <div className="category-section">
-              <h4 className="category-title">{t('setAside', currentLanguage)}</h4>
+              <h4 className="category-title">
+                <Tooltip help text={t('setAsideHint', currentLanguage)}>{t('setAside', currentLanguage)}</Tooltip>
+              </h4>
               {setAsideCategories.map(([category, amount]) => (
                 <CategoryItem
                   key={category}
@@ -194,17 +203,21 @@ function CategoryItem({ category, amount, total, transactions, type }: any) {
   const [isOpen, setIsOpen] = useState(false);
   const { ignoredTransactions, toggleIgnoreTransaction, currentLanguage } = useApp();
   const percentage = total > 0 ? ((amount / total) * 100).toFixed(1) : '0.0';
+  const hintKey = categoryHintKey(category);
+  const categoryHint = hintKey ? t(hintKey, currentLanguage) : '';
 
   return (
     <div className="category-item-wrapper">
-      <div className="category-item" onClick={() => setIsOpen(!isOpen)}>
-        <span className="category-name">{translateCategory(category, currentLanguage)}</span>
+      <Tooltip block text={categoryHint}>
+        <div className="category-item" onClick={() => setIsOpen(!isOpen)}>
+          <span className="category-name">{translateCategory(category, currentLanguage)}</span>
         <span className={`category-amount ${type === 'income' ? 'positive' : ''}`}>
           €{amount.toFixed(2)}
         </span>
         <span className="category-percentage">{percentage}%</span>
         <span className="category-expand-icon">{isOpen ? '▼' : '▶'}</span>
-      </div>
+        </div>
+      </Tooltip>
       {isOpen && (
         <div className="category-transactions">
           {transactions.length > 0 ? (
@@ -256,15 +269,17 @@ function TransactionItem({ transaction, type, isIgnored, onToggleIgnore }: any) 
       <div className="transaction-beneficiary">{transaction.beneficiary || 'N/A'}</div>
       <div className="transaction-details">{transaction.details || ''}</div>
       <div className="transaction-actions">
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleIgnore();
-          }}
-          className={`ignore-btn ${isIgnored ? 'unignore' : ''}`}
-        >
-          {isIgnored ? t('unignore', currentLanguage) : t('ignore', currentLanguage)}
-        </button>
+        <Tooltip align="end" text={t(isIgnored ? 'unignoreHint' : 'ignoreHint', currentLanguage)}>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleIgnore();
+            }}
+            className={`ignore-btn ${isIgnored ? 'unignore' : ''}`}
+          >
+            {isIgnored ? t('unignore', currentLanguage) : t('ignore', currentLanguage)}
+          </button>
+        </Tooltip>
       </div>
     </div>
   );

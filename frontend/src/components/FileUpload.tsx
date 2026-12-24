@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { t } from '../utils/translations';
+import Tooltip from './Tooltip';
 
 export default function FileUpload({ compact = false }: { compact?: boolean }) {
   const { loadCSVs, isLoading, currentLanguage, sources } = useApp();
@@ -47,18 +48,23 @@ export default function FileUpload({ compact = false }: { compact?: boolean }) {
           multiple
           onChange={handleFileSelect}
         />
-        <label
-          htmlFor={inputId}
-          className={`file-label ${compact ? 'compact' : ''} ${hasSources ? 'file-selected' : ''}`}
-          aria-label={compact ? compactLabel : undefined}
+        <Tooltip
+          text={compact ? `${compactLabel}. ${t('csvHint', currentLanguage)}` : t('csvHint', currentLanguage)}
+          placement={compact ? 'bottom' : 'top'}
         >
-          {compact ? (
-            <>
-              <span className="file-name-full">{compactLabel}</span>
-              <span className="file-name-short">CSV</span>
-            </>
-          ) : (dragging ? t('dropHint', currentLanguage) : t('chooseFile', currentLanguage))}
-        </label>
+          <label
+            htmlFor={inputId}
+            className={`file-label ${compact ? 'compact' : ''} ${hasSources ? 'file-selected' : ''}`}
+            aria-label={compact ? compactLabel : undefined}
+          >
+            {compact ? (
+              <>
+                <span className="file-name-full">{compactLabel}</span>
+                <span className="file-name-short">CSV</span>
+              </>
+            ) : (dragging ? t('dropHint', currentLanguage) : t('chooseFile', currentLanguage))}
+          </label>
+        </Tooltip>
       </div>
       {isLoading && (
         <div id="loading" className="loading">
